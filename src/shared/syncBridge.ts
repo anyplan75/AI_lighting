@@ -34,7 +34,31 @@ class SyncBridge {
     if (window.aiLighting?.getSharedState) {
       try {
         const remote = await window.aiLighting.getSharedState();
-        this.state = { ...createDefaultSharedState(), ...remote } as SharedSyncState;
+        const base = createDefaultSharedState();
+        this.state = mergeShared(base, remote);
+        // 메인 스토어에 Stage3 기본값이 비어 있으면 시드
+        if (
+          !Array.isArray(remote.patchSets) ||
+          remote.patchSets.length === 0
+        ) {
+          void window.aiLighting.patchSharedState?.({
+            patchSets: base.patchSets,
+            activePatchSetId: base.activePatchSetId,
+            artNetProfiles: base.artNetProfiles,
+            activeArtNetProfileId: base.activeArtNetProfileId,
+            outputRouting: base.outputRouting,
+            abletonProfiles: base.abletonProfiles,
+            activeAbletonProfileId: base.activeAbletonProfileId,
+            resolumeProfiles: base.resolumeProfiles,
+            activeResolumeProfileId: base.activeResolumeProfileId,
+            titanProfiles: base.titanProfiles,
+            activeTitanProfileId: base.activeTitanProfileId,
+            ma2Profiles: base.ma2Profiles,
+            activeMa2ProfileId: base.activeMa2ProfileId,
+            lastInputSummary: base.lastInputSummary,
+            outputProfile: base.outputProfile,
+          });
+        }
       } catch {
         /* keep default */
       }
@@ -125,6 +149,26 @@ class SyncBridge {
     this.emit();
     return this.state;
   }
+}
+
+function mergeShared(
+  base: SharedSyncState,
+  remote: Partial<SharedSyncState>,
+): SharedSyncState {
+  const merged = { ...base, ...remote } as SharedSyncState;
+  const keepIfEmpty = <K extends keyof SharedSyncState>(key: K) => {
+    const value = remote[key];
+    if (Array.isArray(value) && value.length === 0) {
+      merged[key] = base[key];
+    }
+  };
+  keepIfEmpty('patchSets');
+  keepIfEmpty('artNetProfiles');
+  keepIfEmpty('abletonProfiles');
+  keepIfEmpty('resolumeProfiles');
+  keepIfEmpty('titanProfiles');
+  keepIfEmpty('ma2Profiles');
+  return merged;
 }
 
 export const syncBridge = new SyncBridge();

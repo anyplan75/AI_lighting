@@ -1,59 +1,10 @@
+import { DEFAULT_PATCH_SET } from '../patch/defaultPatch';
+import { patchFixtureToDef } from '../patch/types';
 import type { ChannelValue, FixtureDef, OverridePad } from './types';
 
-/** 1단계 검증용 더미 픽스처 (채널 주소는 Setup에서만 쓰고 Live에는 노출하지 않음) */
-export const DUMMY_FIXTURES: FixtureDef[] = [
-  {
-    id: 'fx-wash-1',
-    name: 'Wash Front L',
-    universe: 1,
-    address: 1,
-    channels: [
-      { offset: 0, kind: 'dimmer', label: 'Dim' },
-      { offset: 1, kind: 'color', label: 'R' },
-      { offset: 2, kind: 'color', label: 'G' },
-      { offset: 3, kind: 'color', label: 'B' },
-      { offset: 4, kind: 'strobe', label: 'Strobe' },
-    ],
-  },
-  {
-    id: 'fx-wash-2',
-    name: 'Wash Front R',
-    universe: 1,
-    address: 10,
-    channels: [
-      { offset: 0, kind: 'dimmer', label: 'Dim' },
-      { offset: 1, kind: 'color', label: 'R' },
-      { offset: 2, kind: 'color', label: 'G' },
-      { offset: 3, kind: 'color', label: 'B' },
-      { offset: 4, kind: 'strobe', label: 'Strobe' },
-    ],
-  },
-  {
-    id: 'fx-spot-1',
-    name: 'Spot Center',
-    universe: 1,
-    address: 20,
-    channels: [
-      { offset: 0, kind: 'dimmer', label: 'Dim' },
-      { offset: 1, kind: 'pan', label: 'Pan' },
-      { offset: 2, kind: 'tilt', label: 'Tilt' },
-      { offset: 3, kind: 'color', label: 'ColorWheel' },
-      { offset: 4, kind: 'control', label: 'Reset' },
-    ],
-  },
-  {
-    id: 'fx-rgb-bar',
-    name: 'RGB Bar (가상 디머)',
-    universe: 2,
-    address: 1,
-    channels: [
-      { offset: 0, kind: 'virtualDimmer', label: 'VDim' },
-      { offset: 1, kind: 'color', label: 'R' },
-      { offset: 2, kind: 'color', label: 'G' },
-      { offset: 3, kind: 'color', label: 'B' },
-    ],
-  },
-];
+/** 패치 세트에서 엔진용 픽스처 정의 생성 */
+export const DUMMY_FIXTURES: FixtureDef[] =
+  DEFAULT_PATCH_SET.fixtures.map(patchFixtureToDef);
 
 function cv(
   fixtureId: string,
@@ -71,20 +22,25 @@ export const SAFE_LOOK_VALUES: ChannelValue[] = [
   cv('fx-wash-1', 1, 'color', 255),
   cv('fx-wash-1', 2, 'color', 220),
   cv('fx-wash-1', 3, 'color', 180),
+  cv('fx-wash-1', 4, 'color', 40),
   cv('fx-wash-2', 0, 'dimmer', 180),
   cv('fx-wash-2', 1, 'color', 255),
   cv('fx-wash-2', 2, 'color', 220),
   cv('fx-wash-2', 3, 'color', 180),
+  cv('fx-wash-2', 4, 'color', 40),
   cv('fx-spot-1', 0, 'dimmer', 120),
   cv('fx-spot-1', 1, 'pan', 128),
   cv('fx-spot-1', 2, 'tilt', 100),
+  cv('fx-spot-1', 3, 'color', 255),
+  cv('fx-spot-1', 4, 'color', 220),
+  cv('fx-spot-1', 5, 'color', 180),
   cv('fx-rgb-bar', 0, 'virtualDimmer', 160),
   cv('fx-rgb-bar', 1, 'color', 200),
   cv('fx-rgb-bar', 2, 'color', 180),
   cv('fx-rgb-bar', 3, 'color', 120),
 ];
 
-/** 활성 모드 기본 출력 (타임라인 MR 더미) */
+/** 활성 모드 기본 출력 */
 export const MODE_VALUES: Record<string, ChannelValue[]> = {
   timeline: [
     cv('fx-wash-1', 0, 'dimmer', 200, 10),
@@ -98,6 +54,9 @@ export const MODE_VALUES: Record<string, ChannelValue[]> = {
     cv('fx-spot-1', 0, 'dimmer', 255, 10),
     cv('fx-spot-1', 1, 'pan', 90, 10),
     cv('fx-spot-1', 2, 'tilt', 140, 10),
+    cv('fx-spot-1', 3, 'color', 40, 10),
+    cv('fx-spot-1', 4, 'color', 80, 10),
+    cv('fx-spot-1', 5, 'color', 255, 10),
     cv('fx-rgb-bar', 0, 'virtualDimmer', 200, 10),
     cv('fx-rgb-bar', 1, 'color', 30, 10),
     cv('fx-rgb-bar', 2, 'color', 60, 10),
@@ -125,12 +84,12 @@ export const MODE_VALUES: Record<string, ChannelValue[]> = {
     cv('fx-wash-1', 1, 'color', 0, 30),
     cv('fx-wash-1', 2, 'color', 255, 30),
     cv('fx-wash-1', 3, 'color', 80, 30),
-    cv('fx-wash-1', 4, 'strobe', 40, 30),
+    cv('fx-wash-1', 6, 'strobe', 40, 30),
     cv('fx-wash-2', 0, 'dimmer', 255, 30),
     cv('fx-wash-2', 1, 'color', 0, 30),
     cv('fx-wash-2', 2, 'color', 255, 30),
     cv('fx-wash-2', 3, 'color', 80, 30),
-    cv('fx-wash-2', 4, 'strobe', 40, 30),
+    cv('fx-wash-2', 6, 'strobe', 40, 30),
     cv('fx-spot-1', 0, 'dimmer', 220, 30),
     cv('fx-spot-1', 1, 'pan', 200, 30),
     cv('fx-spot-1', 2, 'tilt', 60, 30),
@@ -186,9 +145,9 @@ export const OVERRIDE_PADS: OverridePad[] = [
     label: 'STROBE',
     values: [
       cv('fx-wash-1', 0, 'dimmer', 255, 130),
-      cv('fx-wash-1', 4, 'strobe', 200, 130),
+      cv('fx-wash-1', 6, 'strobe', 200, 130),
       cv('fx-wash-2', 0, 'dimmer', 255, 130),
-      cv('fx-wash-2', 4, 'strobe', 200, 130),
+      cv('fx-wash-2', 6, 'strobe', 200, 130),
     ],
   },
   {
@@ -228,7 +187,7 @@ export const OVERRIDE_PADS: OverridePad[] = [
       cv('fx-spot-1', 0, 'dimmer', 200, 170),
       cv('fx-spot-1', 1, 'pan', 60, 170),
       cv('fx-spot-1', 2, 'tilt', 160, 170),
-      cv('fx-spot-1', 4, 'control', 0, 170),
+      cv('fx-spot-1', 7, 'control', 0, 170),
     ],
   },
 ];

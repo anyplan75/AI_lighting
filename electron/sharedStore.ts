@@ -41,6 +41,25 @@ export interface SharedSyncState {
   crossfadeSec: number;
   audioFileName: string | null;
   audioStorageKey: string | null;
+  /** Stage 3 — 패치·Art-Net·I/O (구조는 렌더러와 동일) */
+  patchSets: unknown[];
+  activePatchSetId: string;
+  artNetProfiles: unknown[];
+  activeArtNetProfileId: string;
+  outputRouting: {
+    mode: 'direct' | 'console' | 'parallel';
+    consoleTarget: 'none' | 'titan' | 'ma2';
+    activeArtNetProfileId: string;
+  };
+  abletonProfiles: unknown[];
+  activeAbletonProfileId: string;
+  resolumeProfiles: unknown[];
+  activeResolumeProfileId: string;
+  titanProfiles: unknown[];
+  activeTitanProfileId: string;
+  ma2Profiles: unknown[];
+  activeMa2ProfileId: string;
+  lastInputSummary: string;
 }
 
 export type SharedSyncPatch = Partial<SharedSyncState>;
@@ -109,6 +128,24 @@ function createDefaultSharedState(): SharedSyncState {
     crossfadeSec: 0.5,
     audioFileName: null,
     audioStorageKey: null,
+    patchSets: [],
+    activePatchSetId: 'patch-main',
+    artNetProfiles: [],
+    activeArtNetProfileId: 'artnet-main',
+    outputRouting: {
+      mode: 'direct',
+      consoleTarget: 'none',
+      activeArtNetProfileId: 'artnet-main',
+    },
+    abletonProfiles: [],
+    activeAbletonProfileId: 'ableton-link',
+    resolumeProfiles: [],
+    activeResolumeProfileId: 'resolume-osc',
+    titanProfiles: [],
+    activeTitanProfileId: 'titan-webapi',
+    ma2Profiles: [],
+    activeMa2ProfileId: 'ma2-telnet',
+    lastInputSummary: 'local-audio',
   };
 }
 

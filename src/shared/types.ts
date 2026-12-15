@@ -1,9 +1,10 @@
 import type { AudioAnalysisResult, FftBands, ReactivePreset } from '../audio/types';
 import type { CueTimeline } from '../cues/types';
 import type { LiveMode } from '../engine/types';
+import type { Stage3SyncFields } from '../patch/storeFields';
 
 /** Live ↔ Setup 창이 IPC로 동기화하는 공유 상태 (blob URL 제외) */
-export interface SharedSyncState {
+export interface SharedSyncState extends Stage3SyncFields {
   bpm: number;
   syncSource: string;
   outputProfile: string;

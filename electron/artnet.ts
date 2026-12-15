@@ -1,34 +1,191 @@
 /**
- * Art-Net UDP 6454 송출 스텁 (Stage 1).
- * Stage 2에서 실제 Universe 패킷 조립·실패킷 재송출을 구현한다.
+ * Art-Net UDP 6454 실송출 — 다중 프로파일(유니캐스트 IP 목록/브로드캐스트,
+ * FPS 30–44, ArtSync, Net/Subnet/Universe).
  */
+import dgram from 'node:dgram';
+import {
+  buildArtDmxPacket,
+  buildArtSyncPacket,
+  clampFps,
+} from './artnetPacket';
+
+export const ARTNET_PORT = 6454;
+
+export interface ArtNetAddressConfig {
+  net: number;
+  subnet: number;
+  universe: number;
+}
+
+export interface ArtNetProfileConfig {
+  id: string;
+  name: string;
+  transport: 'unicast' | 'broadcast';
+  unicastIps: string[];
+  broadcastAddress: string;
+  fps: number;
+  artSync: boolean;
+  address: ArtNetAddressConfig;
+  /** 논리 universe(문자열 키) → Art-Net universe nibble */
+  universeMap?: Record<string, number>;
+  enabled: boolean;
+}
+
 export interface ArtNetSender {
   start(): Promise<void>;
   stop(): Promise<void>;
-  /** universe 0-based, data 길이 512 이하 */
-  sendUniverse(universe: number, data: Uint8Array): void;
+  setProfile(profile: ArtNetProfileConfig): void;
+  getProfile(): ArtNetProfileConfig | null;
+  /** 논리 universe(1-based)와 512ch 이하 데이터 */
+  sendUniverse(logicalUniverse: number, data: Uint8Array): void;
+  /** 여러 유니버스 + 선택적 ArtSync */
+  sendFrame(universes: Map<number, Uint8Array>): void;
   readonly running: boolean;
+  readonly stats: { frames: number; packets: number; lastError: string | null };
 }
 
-export function createArtNetSender(host = '127.0.0.1'): ArtNetSender {
+const DEFAULT_PROFILE: ArtNetProfileConfig = {
+  id: 'artnet-main',
+  name: 'Art-Net Main',
+  transport: 'unicast',
+  unicastIps: ['127.0.0.1'],
+  broadcastAddress: '255.255.255.255',
+  fps: 40,
+  artSync: true,
+  address: { net: 0, subnet: 0, universe: 0 },
+  universeMap: { '1': 0, '2': 1 },
+  enabled: true,
+};
+
+export function createArtNetSender(
+  initial: ArtNetProfileConfig = DEFAULT_PROFILE,
+): ArtNetSender {
+  let socket: dgram.Socket | null = null;
   let running = false;
+  let profile: ArtNetProfileConfig = { ...initial };
+  let sequence = 1;
+  const stats = { frames: 0, packets: 0, lastError: null as string | null };
+
+  function nextSequence(): number {
+    sequence = sequence >= 255 ? 1 : sequence + 1;
+    return sequence;
+  }
+
+  function resolvePortUniverse(logicalUniverse: number): number {
+    const mapped = profile.universeMap?.[String(logicalUniverse)];
+    if (typeof mapped === 'number') return mapped & 0x0f;
+    // 논리 1 → 0번 포트 기본
+    return Math.max(0, (logicalUniverse - 1) & 0x0f);
+  }
+
+  function destinations(): string[] {
+    if (profile.transport === 'broadcast') {
+      return [profile.broadcastAddress || '255.255.255.255'];
+    }
+    const ips = profile.unicastIps.filter(Boolean);
+    return ips.length > 0 ? ips : ['127.0.0.1'];
+  }
+
+  function sendBuffer(buf: Buffer) {
+    if (!socket || !running || !profile.enabled) return;
+    for (const host of destinations()) {
+      try {
+        socket.send(buf, 0, buf.length, ARTNET_PORT, host, (err) => {
+          if (err) stats.lastError = err.message;
+        });
+        stats.packets += 1;
+      } catch (err) {
+        stats.lastError = err instanceof Error ? err.message : String(err);
+      }
+    }
+  }
+
   return {
     get running() {
       return running;
     },
-    async start() {
-      running = true;
-      console.log(`[Art-Net stub] start → ${host}:6454 (Stage1 stub)`);
+    get stats() {
+      return { ...stats };
     },
+
+    async start() {
+      if (running) return;
+      socket = dgram.createSocket('udp4');
+      await new Promise<void>((resolve, reject) => {
+        socket!.once('error', reject);
+        socket!.bind(0, () => {
+          try {
+            socket!.setBroadcast(true);
+          } catch {
+            /* 일부 환경에서 브로드캐스트 불가 — 유니캐스트는 유지 */
+          }
+          socket!.removeListener('error', reject);
+          resolve();
+        });
+      });
+      running = true;
+      console.log(
+        `[Art-Net] UDP ready → ${profile.transport} ${destinations().join(',')} :${ARTNET_PORT} @${clampFps(profile.fps)}fps`,
+      );
+    },
+
     async stop() {
       running = false;
-      console.log('[Art-Net stub] stop');
+      await new Promise<void>((resolve) => {
+        if (!socket) {
+          resolve();
+          return;
+        }
+        const s = socket;
+        socket = null;
+        s.close(() => resolve());
+      });
+      console.log('[Art-Net] stop');
     },
-    sendUniverse(universe, data) {
-      if (!running) return;
-      // Stage1: 실제 UDP 미송출. 길이·유니버스만 로그 가능 상태로 둔다.
-      void universe;
-      void data;
+
+    setProfile(next) {
+      profile = {
+        ...next,
+        fps: clampFps(next.fps),
+        unicastIps: [...(next.unicastIps ?? [])],
+      };
+      console.log(
+        `[Art-Net] profile → ${profile.name} (${profile.transport}, fps=${profile.fps}, sync=${profile.artSync})`,
+      );
+    },
+
+    getProfile() {
+      return { ...profile, unicastIps: [...profile.unicastIps] };
+    },
+
+    sendUniverse(logicalUniverse, data) {
+      if (!running || !profile.enabled) return;
+      const packet = buildArtDmxPacket({
+        sequence: nextSequence(),
+        net: profile.address.net,
+        subnet: profile.address.subnet,
+        universe: resolvePortUniverse(logicalUniverse),
+        data,
+      });
+      sendBuffer(packet);
+    },
+
+    sendFrame(universes) {
+      if (!running || !profile.enabled) return;
+      for (const [logical, data] of universes) {
+        const packet = buildArtDmxPacket({
+          sequence: nextSequence(),
+          net: profile.address.net,
+          subnet: profile.address.subnet,
+          universe: resolvePortUniverse(logical),
+          data,
+        });
+        sendBuffer(packet);
+      }
+      if (profile.artSync) {
+        sendBuffer(buildArtSyncPacket());
+      }
+      stats.frames += 1;
     },
   };
 }
