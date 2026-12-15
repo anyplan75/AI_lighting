@@ -11,7 +11,10 @@ export interface OscBridge {
   start(port?: number): Promise<void>;
   stop(): Promise<void>;
   send(host: string, port: number, address: string, args: OscArg[]): void;
+  /** 단일 핸들러 교체(하위 호환). null이면 전부 제거 */
   onMessage(handler: OscMessageHandler | null): void;
+  /** 추가 핸들러(Companion 등). 해제 함수 반환 */
+  addMessageHandler(handler: OscMessageHandler): () => void;
   readonly running: boolean;
   readonly listenPort: number;
 }
@@ -20,7 +23,17 @@ export function createOscBridge(): OscBridge {
   let socket: dgram.Socket | null = null;
   let running = false;
   let listenPort = 9000;
-  let handler: OscMessageHandler | null = null;
+  const handlers = new Set<OscMessageHandler>();
+
+  function emit(address: string, args: OscArg[]) {
+    for (const h of handlers) {
+      try {
+        h(address, args);
+      } catch {
+        /* handler isolation */
+      }
+    }
+  }
 
   return {
     get running() {
@@ -31,7 +44,13 @@ export function createOscBridge(): OscBridge {
     },
 
     onMessage(h) {
-      handler = h;
+      handlers.clear();
+      if (h) handlers.add(h);
+    },
+
+    addMessageHandler(h) {
+      handlers.add(h);
+      return () => handlers.delete(h);
     },
 
     async start(port = 9000) {
@@ -48,7 +67,7 @@ export function createOscBridge(): OscBridge {
       socket.on('message', (msg) => {
         try {
           const parsed = parseOscPacket(msg);
-          if (parsed) handler?.(parsed.address, parsed.args);
+          if (parsed) emit(parsed.address, parsed.args);
         } catch {
           /* malformed */
         }

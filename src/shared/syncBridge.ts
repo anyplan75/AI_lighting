@@ -135,14 +135,14 @@ class SyncBridge {
       );
     }
 
-    if (window.aiLighting?.patchSharedState) {
+    if (typeof window !== 'undefined' && window.aiLighting?.patchSharedState) {
       try {
         const remote = await window.aiLighting.patchSharedState(patch);
         this.state = { ...this.state, ...remote } as SharedSyncState;
       } catch {
         /* local already updated */
       }
-    } else {
+    } else if (typeof window !== 'undefined') {
       this.channel?.postMessage({ type: 'patch', patch });
     }
 

@@ -31,6 +31,15 @@ export interface ArtNetProfileConfig {
   enabled: boolean;
 }
 
+export interface ArtNetLastFrame {
+  at: number;
+  universes: Record<string, number[]>;
+  packetBytes: number;
+  destinations: string[];
+  profileId: string;
+  profileName: string;
+}
+
 export interface ArtNetSender {
   start(): Promise<void>;
   stop(): Promise<void>;
@@ -40,6 +49,7 @@ export interface ArtNetSender {
   sendUniverse(logicalUniverse: number, data: Uint8Array): void;
   /** 여러 유니버스 + 선택적 ArtSync */
   sendFrame(universes: Map<number, Uint8Array>): void;
+  getLastFrame(): ArtNetLastFrame | null;
   readonly running: boolean;
   readonly stats: { frames: number; packets: number; lastError: string | null };
 }
@@ -65,6 +75,7 @@ export function createArtNetSender(
   let profile: ArtNetProfileConfig = { ...initial };
   let sequence = 1;
   const stats = { frames: 0, packets: 0, lastError: null as string | null };
+  let lastFrame: ArtNetLastFrame | null = null;
 
   function nextSequence(): number {
     sequence = sequence >= 255 ? 1 : sequence + 1;
@@ -106,6 +117,16 @@ export function createArtNetSender(
     },
     get stats() {
       return { ...stats };
+    },
+
+    getLastFrame() {
+      if (!lastFrame) return null;
+      return {
+        ...lastFrame,
+        universes: Object.fromEntries(
+          Object.entries(lastFrame.universes).map(([k, v]) => [k, [...v]]),
+        ),
+      };
     },
 
     async start() {
@@ -172,6 +193,8 @@ export function createArtNetSender(
 
     sendFrame(universes) {
       if (!running || !profile.enabled) return;
+      let packetBytes = 0;
+      const snap: Record<string, number[]> = {};
       for (const [logical, data] of universes) {
         const packet = buildArtDmxPacket({
           sequence: nextSequence(),
@@ -181,11 +204,23 @@ export function createArtNetSender(
           data,
         });
         sendBuffer(packet);
+        packetBytes += packet.length;
+        snap[String(logical)] = Array.from(data.subarray(0, 512));
       }
       if (profile.artSync) {
-        sendBuffer(buildArtSyncPacket());
+        const sync = buildArtSyncPacket();
+        sendBuffer(sync);
+        packetBytes += sync.length;
       }
       stats.frames += 1;
+      lastFrame = {
+        at: Date.now(),
+        universes: snap,
+        packetBytes,
+        destinations: destinations(),
+        profileId: profile.id,
+        profileName: profile.name,
+      };
     },
   };
 }

@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createArtNetSender, type ArtNetProfileConfig } from './artnet';
 import { createOscBridge } from './osc';
-import { createHttpStatusServer } from './http';
+import { createCompanionServer } from './companionServer';
+import { oscAddressToCommand } from '../src/companion/oscMap';
 import { createIoHub } from './ioHub';
 import {
   getSharedState,
@@ -26,8 +27,61 @@ let setupWindow: BrowserWindow | null = null;
 
 const artnet = createArtNetSender();
 const osc = createOscBridge();
-const httpServer = createHttpStatusServer();
 const ioHub = createIoHub({ artnet, osc });
+
+function broadcastCompanionCommand(cmd: Record<string, unknown>) {
+  const seq = (getSharedState().companionSeq ?? 0) + 1;
+  patchSharedState({
+    companionSeq: seq,
+    companionCommand: cmd,
+  });
+  const payload = { seq, command: cmd };
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.isDestroyed()) continue;
+    win.webContents.send('companion:command', payload);
+  }
+  broadcastStore();
+}
+
+function sendOscTally(tally: Record<string, unknown>) {
+  // 로컬 루프백 Tally (외부 모니터/비트포커스 등)
+  const host = process.env.COMPANION_TALLY_HOST || '127.0.0.1';
+  const port = Number(process.env.COMPANION_TALLY_PORT || 9001);
+  try {
+    osc.send(host, port, '/ailighting/tally/blackout', [
+      tally.blackout ? 1 : 0,
+    ]);
+    osc.send(host, port, '/ailighting/tally/safe', [tally.safeLook ? 1 : 0]);
+    osc.send(host, port, '/ailighting/tally/hold', [tally.hold ? 1 : 0]);
+    osc.send(host, port, '/ailighting/tally/mode', [
+      tally.activeMode === 'timeline'
+        ? 1
+        : tally.activeMode === 'section'
+          ? 2
+          : 3,
+    ]);
+    osc.send(host, port, '/ailighting/tally/master', [
+      Number(tally.masterDimmer) || 0,
+    ]);
+    osc.send(host, port, '/ailighting/tally/failover', [
+      tally.failoverActive ? 1 : 0,
+    ]);
+  } catch {
+    /* tally best-effort */
+  }
+}
+
+const companion = createCompanionServer({
+  getTallyExtras: () => ({
+    artnetRunning: artnet.running,
+    artnetFrames: artnet.stats.frames,
+    artnetPackets: artnet.stats.packets,
+    artnetLastError: artnet.stats.lastError,
+    outputMode: ioHub.getOutputMode().mode,
+  }),
+  dispatchCommand: (cmd) => broadcastCompanionCommand(cmd),
+  onTally: sendOscTally,
+});
 
 function preloadPath(): string {
   const mjs = path.join(__dirname, 'preload.mjs');
@@ -123,7 +177,16 @@ app.whenReady().then(async () => {
   dataDir();
   await artnet.start();
   await osc.start(Number(process.env.OSC_LISTEN_PORT || 9000));
-  await httpServer.start(3920);
+  await companion.start(Number(process.env.COMPANION_PORT || 3920));
+
+  // Companion OSC 주소 (/ailighting/*) — ioHub·Ableton/Resolume와 공존
+  osc.addMessageHandler((address, args) => {
+    const cmd = oscAddressToCommand(address, args);
+    if (cmd) {
+      broadcastCompanionCommand(cmd);
+      companion.publishTally();
+    }
+  });
 
   ipcMain.handle('window:open-setup', async () => {
     createSetupWindow();
@@ -132,10 +195,24 @@ app.whenReady().then(async () => {
   ipcMain.handle('backend:status', async () => ({
     artnet: artnet.running,
     osc: osc.running,
-    http: httpServer.running,
+    http: companion.running,
+    companionPort: companion.port,
     artnetStats: artnet.stats,
+    artnetLastFrame: artnet.getLastFrame(),
     outputMode: ioHub.getOutputMode(),
   }));
+
+  ipcMain.handle('artnet:last-frame', async () => artnet.getLastFrame());
+
+  ipcMain.handle(
+    'companion:publish-tally-hints',
+    async (_event, patch: SharedSyncPatch) => {
+      patchSharedState(patch ?? {});
+      companion.publishTally();
+      broadcastStore();
+      return getSharedState();
+    },
+  );
 
   ipcMain.handle('store:get', async () => getSharedState());
 
@@ -413,6 +490,6 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', async () => {
   await artnet.stop();
   await osc.stop();
-  await httpServer.stop();
+  await companion.stop();
   if (process.platform !== 'darwin') app.quit();
 });

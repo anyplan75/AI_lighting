@@ -9,12 +9,18 @@ import { useSharedSync } from '../hooks/useSharedSync';
 import { useAudioEngine } from '../hooks/useAudioEngine';
 import { useArtNetOutput } from '../hooks/useArtNetOutput';
 import { useExternalInputs } from '../hooks/useExternalInputs';
+import { useCompanionBridge } from '../hooks/useCompanionBridge';
+import { useCompanionShortcuts } from '../hooks/useCompanionShortcuts';
+import { useFailoverWatch } from '../hooks/useFailoverWatch';
 
 export default function LiveView() {
   useSharedSync();
   useAudioEngine();
   useArtNetOutput();
   useExternalInputs();
+  useCompanionBridge();
+  useCompanionShortcuts();
+  useFailoverWatch();
 
   const {
     activeMode,

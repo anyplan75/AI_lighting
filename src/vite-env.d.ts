@@ -11,11 +11,20 @@ declare global {
         artnet: boolean;
         osc: boolean;
         http: boolean;
+        companionPort?: number;
         artnetStats?: {
           frames: number;
           packets: number;
           lastError: string | null;
         };
+        artnetLastFrame?: {
+          at: number;
+          universes: Record<string, number[]>;
+          packetBytes: number;
+          destinations: string[];
+          profileId: string;
+          profileName: string;
+        } | null;
         outputMode?: {
           mode: 'direct' | 'console' | 'parallel';
           consoleTarget: 'none' | 'titan' | 'ma2';
@@ -24,6 +33,23 @@ declare global {
       getSharedState?: () => Promise<SharedSyncState>;
       patchSharedState?: (patch: SharedSyncPatch) => Promise<SharedSyncState>;
       onSharedState?: (cb: (state: SharedSyncState) => void) => () => void;
+      onCompanionCommand?: (
+        cb: (payload: {
+          seq: number;
+          command: Record<string, unknown>;
+        }) => void,
+      ) => () => void;
+      publishTallyHints?: (
+        patch: SharedSyncPatch,
+      ) => Promise<SharedSyncState>;
+      getArtNetLastFrame?: () => Promise<{
+        at: number;
+        universes: Record<string, number[]>;
+        packetBytes: number;
+        destinations: string[];
+        profileId: string;
+        profileName: string;
+      } | null>;
       saveAudioBuffer?: (
         fileName: string,
         data: ArrayBuffer,

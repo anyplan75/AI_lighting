@@ -13,12 +13,14 @@ Art-Net 우선 조명 자동화·라이브 제어 앱입니다. Electron + React
 ```bash
 cd ~/Dev/AI_lighting
 npm install
-npm test                 # 엔진·음원분석·큐·크로스페이드·FFT 단위 테스트
+npm test                 # 엔진·Companion·페일오버·음원·큐·패치·AI 단위/통합 테스트
 npm run electron:dev     # Vite + Electron Live 창 (vite-plugin-electron)
 npm run dev              # 동일 (Electron 포함). Setup은 앱 내 「Setup 창 열기」또는 #/setup
 ```
 
-Setup에서 인벤토리·무대 폼·AI 배치(LLM/Ollama·규칙 폴백)·패치·Art-Net·2D 프리뷰·I/O, MP3/WAV 로드 → 분석/큐 JSON 저장. Live에서 모드1(타임라인)·2(섹션)·3(FFT 반응) + Art-Net 송출 확인(Live UI에 채널·세팅 비노출).
+Setup에서 인벤토리·무대 폼·AI 배치·패치·Art-Net·**DMX/Art-Net 모니터**·I/O, MP3/WAV 로드. Live에서 모드1–3 + 단축키/Companion API + Art-Net 송출(Live UI에 채널·세팅 비노출).
+
+Companion(로컬): `http://127.0.0.1:3920/api/tally` · `POST /api/command` · `ws://127.0.0.1:3920/ws` · OSC `/ailighting/*`.
 
 ## 꼭 지킬 것
 

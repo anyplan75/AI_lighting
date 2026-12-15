@@ -10,6 +10,16 @@ export interface SharedSyncState extends Stage3SyncFields {
   outputProfile: string;
   activeMode: LiveMode;
   masterDimmer: number;
+  /** Stage 5 Companion / 페일오버 */
+  blackout: boolean;
+  safeLook: boolean;
+  hold: boolean;
+  activeOverrideId: string | null;
+  failoverActive: boolean;
+  failoverReason: string | null;
+  failoverAction: 'hold' | 'safeLook' | null;
+  companionSeq: number;
+  companionCommand: Record<string, unknown> | null;
   analysis: AudioAnalysisResult | null;
   cueTimeline: CueTimeline | null;
   playheadSec: number;

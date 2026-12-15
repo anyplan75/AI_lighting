@@ -370,20 +370,33 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     void syncBridge.patch({ activeMode: mode });
   },
 
-  toggleBlackout: () => set((s) => ({ blackout: !s.blackout })),
-  toggleSafeLook: () => set((s) => ({ safeLook: !s.safeLook })),
+  toggleBlackout: () => {
+    const blackout = !get().blackout;
+    set({ blackout });
+    void syncBridge.patch({ blackout });
+  },
+  toggleSafeLook: () => {
+    const safeLook = !get().safeLook;
+    set({ safeLook });
+    void syncBridge.patch({ safeLook });
+  },
 
   toggleHold: () => {
     const s = get();
     if (s.hold) {
       set({ hold: false, heldValues: null });
+      void syncBridge.patch({ hold: false });
       return;
     }
     const snapshot = s.getOutput();
     set({ hold: true, heldValues: snapshot });
+    void syncBridge.patch({ hold: true });
   },
 
-  setOverride: (padId) => set({ activeOverrideId: padId }),
+  setOverride: (padId) => {
+    set({ activeOverrideId: padId });
+    void syncBridge.patch({ activeOverrideId: padId });
+  },
   setMasterDimmer: (value) => {
     const masterDimmer = Math.min(1, Math.max(0, value));
     set({ masterDimmer });
@@ -418,10 +431,12 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       activeArtNetProfileId: outputRouting.activeArtNetProfileId,
       outputProfile,
     });
-    void window.aiLighting?.setOutputMode?.(
-      outputRouting.mode,
-      outputRouting.consoleTarget,
-    );
+    if (typeof window !== 'undefined') {
+      void window.aiLighting?.setOutputMode?.(
+        outputRouting.mode,
+        outputRouting.consoleTarget,
+      );
+    }
   },
 
   setActiveArtNetProfile: (id) => {
@@ -686,6 +701,26 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       outputProfile: shared.outputProfile,
       activeMode: shared.activeMode,
       masterDimmer: shared.masterDimmer,
+      blackout: shared.blackout ?? get().blackout,
+      safeLook: shared.safeLook ?? get().safeLook,
+      hold: (() => {
+        const nextHold = shared.hold ?? get().hold;
+        // 원격 Hold ON인데 스냅샷이 없으면 현재 출력으로 고정(돌발 암전 방지)
+        if (nextHold && !get().heldValues) {
+          // getOutput은 set 전에 호출 — 아래 heldValues와 함께 넣음
+        }
+        return nextHold;
+      })(),
+      heldValues: (() => {
+        const nextHold = shared.hold ?? get().hold;
+        if (!nextHold) return null;
+        if (get().heldValues) return get().heldValues;
+        return get().getOutput();
+      })(),
+      activeOverrideId:
+        shared.activeOverrideId !== undefined
+          ? shared.activeOverrideId
+          : get().activeOverrideId,
       analysis: shared.analysis,
       cueTimeline: shared.cueTimeline,
       playheadSec: shared.playheadSec,

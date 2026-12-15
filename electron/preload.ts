@@ -8,7 +8,16 @@ export type AiLightingApi = {
     artnet: boolean;
     osc: boolean;
     http: boolean;
+    companionPort?: number;
     artnetStats?: { frames: number; packets: number; lastError: string | null };
+    artnetLastFrame?: {
+      at: number;
+      universes: Record<string, number[]>;
+      packetBytes: number;
+      destinations: string[];
+      profileId: string;
+      profileName: string;
+    } | null;
     outputMode?: {
       mode: 'direct' | 'console' | 'parallel';
       consoleTarget: 'none' | 'titan' | 'ma2';
@@ -17,6 +26,18 @@ export type AiLightingApi = {
   getSharedState: () => Promise<SharedSyncState>;
   patchSharedState: (patch: SharedSyncPatch) => Promise<SharedSyncState>;
   onSharedState: (cb: (state: SharedSyncState) => void) => () => void;
+  onCompanionCommand: (
+    cb: (payload: { seq: number; command: Record<string, unknown> }) => void,
+  ) => () => void;
+  publishTallyHints: (patch: SharedSyncPatch) => Promise<SharedSyncState>;
+  getArtNetLastFrame: () => Promise<{
+    at: number;
+    universes: Record<string, number[]>;
+    packetBytes: number;
+    destinations: string[];
+    profileId: string;
+    profileName: string;
+  } | null>;
   saveAudioBuffer: (
     fileName: string,
     data: ArrayBuffer,
@@ -90,6 +111,19 @@ const api: AiLightingApi = {
     ipcRenderer.on('store:changed', handler);
     return () => ipcRenderer.removeListener('store:changed', handler);
   },
+  onCompanionCommand: (cb) => {
+    const handler = (
+      _: Electron.IpcRendererEvent,
+      payload: { seq: number; command: Record<string, unknown> },
+    ) => {
+      cb(payload);
+    };
+    ipcRenderer.on('companion:command', handler);
+    return () => ipcRenderer.removeListener('companion:command', handler);
+  },
+  publishTallyHints: (patch) =>
+    ipcRenderer.invoke('companion:publish-tally-hints', patch),
+  getArtNetLastFrame: () => ipcRenderer.invoke('artnet:last-frame'),
   saveAudioBuffer: (fileName, data) =>
     ipcRenderer.invoke('audio:save-buffer', { fileName, data }),
   loadAudioBuffer: (storageKey) =>
