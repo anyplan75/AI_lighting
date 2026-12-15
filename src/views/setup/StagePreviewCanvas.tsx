@@ -15,6 +15,8 @@ export default function StagePreviewCanvas() {
   const blackout = useLightingStore((s) => s.blackout);
   const masterDimmer = useLightingStore((s) => s.masterDimmer);
   const activeMode = useLightingStore((s) => s.activeMode);
+  const stageForm = useLightingStore((s) => s.stageForm);
+  const placement = useLightingStore((s) => s.placementRecommendation);
   const rafRef = useRef(0);
   const strobePhase = useRef(0);
 
@@ -47,6 +49,34 @@ export default function StagePreviewCanvas() {
       ctx.strokeRect(12, 12, w - 24, h - 24);
       ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
       ctx.fillRect(w * 0.15, h * 0.55, w * 0.7, h * 0.28);
+
+      // 무대 크기 라벨
+      ctx.font = '11px "IBM Plex Sans", sans-serif';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        `${stageForm.widthM}×${stageForm.depthM}m · truss ${stageForm.trussHeightM}m`,
+        20,
+        28,
+      );
+
+      // 부족 권장 위치(점선 링) — 적용 전 미리보기
+      if (placement) {
+        for (const p of placement.placements.filter((x) => !x.fromInventory)) {
+          const x = p.x * w;
+          const y = p.y * h;
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          ctx.arc(x, y, 12, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+          ctx.font = '10px "IBM Plex Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(p.category, x, y + 22);
+        }
+      }
 
       const patch = getActivePatchSet({
         patchSets,
@@ -132,6 +162,8 @@ export default function StagePreviewCanvas() {
     blackout,
     masterDimmer,
     activeMode,
+    stageForm,
+    placement,
   ]);
 
   return (
@@ -141,7 +173,7 @@ export default function StagePreviewCanvas() {
           무대 프리뷰 (2D)
         </h2>
         <span className="text-[11px] text-stage-mute">
-          색·밝기·스트로브·빔 실시간
+          색·밝기·빔 · 노란 점선=부족 권장
         </span>
       </div>
       <canvas

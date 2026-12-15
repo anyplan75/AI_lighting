@@ -16,12 +16,16 @@ import {
   OVERRIDE_PADS,
   MODE_VALUES,
   SAFE_LOOK_VALUES,
-  allFixtureChannels,
   DUMMY_FIXTURES,
 } from './dummyData';
 import { mergeLayers, type LayerContribution } from './merge';
 import { applyMasterDimmer } from './masterDimmer';
-import type { ChannelValue, LiveMode, OverridePad } from './types';
+import type {
+  ChannelValue,
+  FixtureDef,
+  LiveMode,
+  OverridePad,
+} from './types';
 import { syncBridge } from '../shared/syncBridge';
 import type { SharedSyncState } from '../shared/types';
 import {
@@ -37,8 +41,43 @@ import type {
   TitanOutputProfile,
 } from '../io/types';
 import { serializeArtNetProfiles } from '../patch/jsonIo';
+import {
+  DEFAULT_INVENTORY,
+  DEFAULT_LLM_SETTINGS,
+  DEFAULT_STAGE_FORM,
+} from '../inventory/defaults';
+import {
+  serializeInventory,
+  serializeLlmSettings,
+  serializeStageForm,
+} from '../inventory/jsonIo';
+import type {
+  InventoryDb,
+  LlmSettings,
+  PlacementRecommendation,
+  PlacementRole,
+  StageForm,
+} from '../inventory/types';
+import { applyPlacementRecommendation } from '../ai/applyPlacement';
+import { recommendPlacement } from '../ai/recommend';
 
 const STAGE3_DEFAULTS = createDefaultStage3Fields();
+
+function channelsFromFixtures(fixtures: FixtureDef[]): ChannelValue[] {
+  const out: ChannelValue[] = [];
+  for (const fx of fixtures) {
+    for (const ch of fx.channels) {
+      out.push({
+        fixtureId: fx.id,
+        channel: ch.offset,
+        kind: ch.kind,
+        value: 0,
+        changedAt: 0,
+      });
+    }
+  }
+  return out;
+}
 
 export interface SessionStore {
   blackout: boolean;
@@ -53,6 +92,20 @@ export interface SessionStore {
   heldValues: ChannelValue[] | null;
   fixtures: typeof DUMMY_FIXTURES;
   overridePads: OverridePad[];
+  /** 동적 SAFE LOOK (AI 적용 시 갱신) */
+  safeLookValues: ChannelValue[];
+  /** 모드별 베이스 채널 (큐 없을 때·모드3 반응) */
+  modeBaseValues: {
+    timeline: ChannelValue[];
+    section: ChannelValue[];
+    reactive: ChannelValue[];
+  };
+  reactiveTargetGroups: Array<{ role: PlacementRole; fixtureIds: string[] }>;
+
+  inventory: InventoryDb;
+  stageForm: StageForm;
+  llmSettings: LlmSettings;
+  placementRecommendation: PlacementRecommendation | null;
 
   patchSets: PatchSet[];
   activePatchSetId: string;
@@ -112,6 +165,15 @@ export interface SessionStore {
   upsertMa2Profile: (profile: Ma2OutputProfile) => void;
   setLastInputSummary: (summary: string) => void;
   persistPatchAndProfiles: () => void;
+  setInventory: (db: InventoryDb) => void;
+  setStageForm: (form: StageForm) => void;
+  setLlmSettings: (settings: LlmSettings) => void;
+  runAiPlacement: (opts?: { forceRules?: boolean }) => Promise<PlacementRecommendation>;
+  applyPlacementToProject: () => {
+    ownedCount: number;
+    shortageCount: number;
+  };
+  loadStage4Persisted: () => Promise<void>;
 
   applyShared: (shared: SharedSyncState) => void;
   setAnalysis: (analysis: AudioAnalysisResult | null, fileName?: string) => void;
@@ -154,6 +216,8 @@ function buildLayers(state: {
   activeOverrideId: string | null;
   modeValues: ChannelValue[];
   overridePads: OverridePad[];
+  safeLookValues: ChannelValue[];
+  fixtures: FixtureDef[];
 }): LayerContribution[] {
   const overridePad = state.overridePads.find(
     (p) => p.id === state.activeOverrideId,
@@ -163,12 +227,12 @@ function buildLayers(state: {
     {
       layer: 'blackout',
       active: state.blackout,
-      values: allFixtureChannels(),
+      values: channelsFromFixtures(state.fixtures),
     },
     {
       layer: 'safeLook',
       active: state.safeLook,
-      values: SAFE_LOOK_VALUES,
+      values: state.safeLookValues,
     },
     {
       layer: 'hold',
@@ -242,6 +306,18 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   heldValues: null,
   fixtures: DUMMY_FIXTURES,
   overridePads: OVERRIDE_PADS,
+  safeLookValues: SAFE_LOOK_VALUES.map((v) => ({ ...v })),
+  modeBaseValues: {
+    timeline: (MODE_VALUES.timeline ?? []).map((v) => ({ ...v })),
+    section: (MODE_VALUES.section ?? []).map((v) => ({ ...v })),
+    reactive: (MODE_VALUES.reactive ?? []).map((v) => ({ ...v })),
+  },
+  reactiveTargetGroups: [],
+
+  inventory: structuredClone(DEFAULT_INVENTORY),
+  stageForm: { ...DEFAULT_STAGE_FORM },
+  llmSettings: { ...DEFAULT_LLM_SETTINGS },
+  placementRecommendation: null,
 
   patchSets: STAGE3_DEFAULTS.patchSets,
   activePatchSetId: STAGE3_DEFAULTS.activePatchSetId,
@@ -287,6 +363,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       playheadSec: s.playheadSec,
       reactiveLevel: s.reactiveLevel,
       fftBands: s.fftBands,
+      modeBaseValues: s.modeBaseValues,
     });
     s.beginCrossfadeTo(target);
     set({ activeMode: mode, modeTargetValues: target });
@@ -453,6 +530,143 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     void window.aiLighting?.saveArtNetProfilesJson?.(profilesJson);
   },
 
+  setInventory: (inventory) => {
+    set({ inventory });
+    void window.aiLighting?.saveInventoryJson?.(serializeInventory(inventory));
+  },
+
+  setStageForm: (stageForm) => {
+    set({ stageForm });
+    void window.aiLighting?.saveStageFormJson?.(serializeStageForm(stageForm));
+  },
+
+  setLlmSettings: (llmSettings) => {
+    set({ llmSettings });
+    void window.aiLighting?.saveLlmSettingsJson?.(
+      serializeLlmSettings(llmSettings),
+    );
+  },
+
+  runAiPlacement: async (opts) => {
+    const s = get();
+    let apiKey: string | null = null;
+    if (s.llmSettings.provider === 'openai-compatible') {
+      apiKey = (await window.aiLighting?.loadLlmApiKey?.()) ?? null;
+    }
+    const placementRecommendation = await recommendPlacement({
+      inventory: s.inventory,
+      stage: s.stageForm,
+      settings: s.llmSettings,
+      apiKey,
+      forceRules: opts?.forceRules,
+    });
+    set({ placementRecommendation });
+    void window.aiLighting?.savePlacementJson?.(
+      JSON.stringify(placementRecommendation, null, 2),
+    );
+    return placementRecommendation;
+  },
+
+  applyPlacementToProject: () => {
+    const s = get();
+    if (!s.placementRecommendation) {
+      return { ownedCount: 0, shortageCount: 0 };
+    }
+    const applied = applyPlacementRecommendation(s.placementRecommendation);
+    const patchSets = [...s.patchSets];
+    const idx = patchSets.findIndex((p) => p.id === applied.patchSet.id);
+    if (idx >= 0) patchSets[idx] = applied.patchSet;
+    else patchSets.push(applied.patchSet);
+
+    // 활성 Art-Net 프로파일이 이 패치를 쓰도록 연결
+    const artNetProfiles = s.artNetProfiles.map((p) =>
+      p.id === s.outputRouting.activeArtNetProfileId ||
+      p.id === s.activeArtNetProfileId
+        ? { ...p, patchSetId: applied.patchSet.id }
+        : p,
+    );
+
+    const fixtures = applied.patchSet.fixtures.map(patchFixtureToDef);
+    const modeBaseValues = applied.scene.modeBaseValues;
+    const modeTargetValues = computeModeValues({
+      activeMode: s.activeMode,
+      cueTimeline: s.cueTimeline,
+      playheadSec: s.playheadSec,
+      reactiveLevel: s.reactiveLevel,
+      fftBands: s.fftBands,
+      modeBaseValues,
+    });
+
+    set({
+      patchSets,
+      activePatchSetId: applied.patchSet.id,
+      artNetProfiles,
+      fixtures,
+      safeLookValues: applied.scene.safeLookValues,
+      overridePads: applied.scene.overridePads,
+      modeBaseValues,
+      reactiveTargetGroups: applied.scene.reactiveTargetGroups,
+      modeTargetValues,
+      activeOverrideId: null,
+    });
+
+    void syncBridge.patch({
+      patchSets,
+      activePatchSetId: applied.patchSet.id,
+      artNetProfiles,
+    });
+    get().persistPatchAndProfiles();
+    void window.aiLighting?.savePlacementJson?.(
+      JSON.stringify(s.placementRecommendation, null, 2),
+    );
+
+    return {
+      ownedCount: applied.ownedCount,
+      shortageCount: applied.shortageCount,
+    };
+  },
+
+  loadStage4Persisted: async () => {
+    const api = window.aiLighting;
+    if (!api) return;
+    const [inv, stage, llm, place] = await Promise.all([
+      api.loadInventoryJson?.(),
+      api.loadStageFormJson?.(),
+      api.loadLlmSettingsJson?.(),
+      api.loadPlacementJson?.(),
+    ]);
+    const patch: Partial<SessionStore> = {};
+    if (inv) {
+      const { parseInventoryJson } = await import('../inventory/jsonIo');
+      patch.inventory = parseInventoryJson(inv);
+    }
+    if (stage) {
+      const { parseStageFormJson } = await import('../inventory/jsonIo');
+      patch.stageForm = parseStageFormJson(stage);
+    }
+    if (llm) {
+      const { parseLlmSettingsJson } = await import('../inventory/jsonIo');
+      patch.llmSettings = parseLlmSettingsJson(llm);
+      const has = await api.loadLlmApiKey?.();
+      if (patch.llmSettings) {
+        patch.llmSettings = {
+          ...patch.llmSettings,
+          hasApiKey: Boolean(has),
+        };
+      }
+    }
+    if (place) {
+      try {
+        patch.placementRecommendation = JSON.parse(
+          place,
+        ) as PlacementRecommendation;
+      } catch {
+        /* ignore */
+      }
+    }
+    if (Object.keys(patch).length) set(patch);
+  },
+
   applyShared: (shared) => {
     const patchSets = shared.patchSets?.length
       ? shared.patchSets
@@ -523,6 +737,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         playheadSec: shared.playheadSec,
         reactiveLevel: shared.reactiveLevel,
         fftBands: shared.fftBands,
+        modeBaseValues: get().modeBaseValues,
       }),
     });
   },
@@ -595,6 +810,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       playheadSec,
       reactiveLevel: s.reactiveLevel,
       fftBands: s.fftBands,
+      modeBaseValues: s.modeBaseValues,
     });
     set({
       playheadSec,
@@ -641,6 +857,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       playheadSec: section.startSec,
       reactiveLevel: s.reactiveLevel,
       fftBands: s.fftBands,
+      modeBaseValues: s.modeBaseValues,
     });
     s.beginCrossfadeTo(target);
     set({
@@ -684,6 +901,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       playheadSec: s.playheadSec,
       reactiveLevel: s.reactiveLevel,
       fftBands: s.fftBands,
+      modeBaseValues: s.modeBaseValues,
     });
     s.beginCrossfadeTo(target);
     set({ reactivePresetId: id, modeTargetValues: target });
@@ -708,6 +926,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       playheadSec: s.playheadSec,
       fftBands,
       reactiveLevel,
+      modeBaseValues: s.modeBaseValues,
     });
     set({ fftBands, reactiveLevel, modeTargetValues });
   },
@@ -761,6 +980,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         activeOverrideId: s.activeOverrideId,
         modeValues,
         overridePads: s.overridePads,
+        safeLookValues: s.safeLookValues,
+        fixtures: s.fixtures,
       }),
     );
     return applyMasterDimmer(merged, s.masterDimmer);
@@ -773,16 +994,26 @@ function computeModeValues(params: {
   playheadSec?: number;
   reactiveLevel?: number;
   fftBands?: FftBands;
+  modeBaseValues?: {
+    timeline: ChannelValue[];
+    section: ChannelValue[];
+    reactive: ChannelValue[];
+  };
 }): ChannelValue[] {
+  const bases = params.modeBaseValues ?? {
+    timeline: MODE_VALUES.timeline ?? [],
+    section: MODE_VALUES.section ?? [],
+    reactive: MODE_VALUES.reactive ?? [],
+  };
   if (params.activeMode === 'timeline' || params.activeMode === 'section') {
     const fromCues = gatherCueValuesAt(
       params.cueTimeline ?? null,
       params.playheadSec ?? 0,
     );
     if (fromCues.length > 0) return fromCues;
-    return MODE_VALUES[params.activeMode] ?? [];
+    return bases[params.activeMode] ?? [];
   }
-  const base = MODE_VALUES.reactive ?? [];
+  const base = bases.reactive ?? [];
   return reactiveValues(
     params.reactiveLevel ?? 0,
     params.fftBands ?? { low: 0, mid: 0, high: 0 },
@@ -801,10 +1032,13 @@ export function computeOutput(params: {
   masterDimmer: number;
   overridePads?: OverridePad[];
   modeValues?: ChannelValue[];
+  safeLookValues?: ChannelValue[];
+  fixtures?: FixtureDef[];
 }): ChannelValue[] {
   const pads = params.overridePads ?? OVERRIDE_PADS;
   const modeValues =
     params.modeValues ?? MODE_VALUES[params.activeMode] ?? [];
+  const fixtures = params.fixtures ?? DUMMY_FIXTURES;
   const merged = mergeLayers(
     buildLayers({
       blackout: params.blackout,
@@ -814,6 +1048,8 @@ export function computeOutput(params: {
       activeOverrideId: params.activeOverrideId,
       modeValues,
       overridePads: pads,
+      safeLookValues: params.safeLookValues ?? SAFE_LOOK_VALUES,
+      fixtures,
     }),
   );
   return applyMasterDimmer(merged, params.masterDimmer);
