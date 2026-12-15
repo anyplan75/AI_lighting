@@ -13,10 +13,12 @@ Art-Net 우선 조명 자동화·라이브 제어 앱입니다. Electron + React
 ```bash
 cd ~/Dev/AI_lighting
 npm install
-npm test                 # 엔진 HTP/LTP·우선순위·마스터 디머 단위 테스트
+npm test                 # 엔진·음원분석·큐·크로스페이드·FFT 단위 테스트
 npm run electron:dev     # Vite + Electron Live 창 (vite-plugin-electron)
 npm run dev              # 동일 (Electron 포함). Setup은 앱 내 「Setup 창 열기」또는 #/setup
 ```
+
+Setup에서 MP3/WAV 로드 → 분석/큐 JSON 저장. Live에서 모드1(타임라인)·2(섹션)·3(FFT 반응) 확인.
 
 ## 꼭 지킬 것
 
