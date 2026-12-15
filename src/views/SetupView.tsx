@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useLightingStore } from '../engine/store';
+import { useSharedSync } from '../hooks/useSharedSync';
+import AudioLoaderPanel from './setup/AudioLoaderPanel';
+import SectionMarkersPanel from './setup/SectionMarkersPanel';
+import CueEditorPanel from './setup/CueEditorPanel';
+import PresetTuningPanel from './setup/PresetTuningPanel';
 
 export default function SetupView() {
+  useSharedSync();
+
   const fixtures = useLightingStore((s) => s.fixtures);
   const outputProfile = useLightingStore((s) => s.outputProfile);
   const setOutputProfile = useLightingStore((s) => s.setOutputProfile);
@@ -30,12 +37,17 @@ export default function SetupView() {
           Setup & Stage View
         </h1>
         <p className="mt-1 text-sm text-stage-mute">
-          인벤토리·패치·무대 프리뷰·AI 생성기는 이 창에서만 다룹니다. Live에는
-          채널 주소를 노출하지 않습니다.
+          음원·큐·마커·프리셋은 이 창에서만 다룹니다. Live와 IPC/공유 스토어로
+          동기화됩니다.
         </p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <AudioLoaderPanel />
+        <PresetTuningPanel />
+        <SectionMarkersPanel />
+        <CueEditorPanel />
+
         <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-5">
           <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
             출력·싱크
@@ -64,6 +76,7 @@ export default function SetupView() {
               value={syncSource}
               onChange={(e) => setSyncSource(e.target.value)}
             >
+              <option>Audio File</option>
               <option>Internal</option>
               <option>Ableton Link</option>
               <option>OSC</option>
@@ -94,16 +107,6 @@ export default function SetupView() {
               </li>
             ))}
           </ul>
-        </section>
-
-        <section className="rounded-xl border border-dashed border-stage-line bg-stage-panel/40 p-5 lg:col-span-2">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-mute">
-            Stage 2+ 예정
-          </h2>
-          <p className="mt-2 text-sm text-stage-mute">
-            2D 무대 프리뷰, AI 배치·씬 생성기, Art-Net 실패킷 실송출, Universe
-            패치 UI는 이후 Stage에서 이 창에 붙입니다.
-          </p>
         </section>
       </div>
     </div>

@@ -5,8 +5,13 @@ import SafetyControls from '../components/SafetyControls';
 import ModeControl from '../components/ModeControl';
 import OverrideDock from '../components/OverrideDock';
 import { useLightingStore } from '../engine/store';
+import { useSharedSync } from '../hooks/useSharedSync';
+import { useAudioEngine } from '../hooks/useAudioEngine';
 
 export default function LiveView() {
+  useSharedSync();
+  useAudioEngine();
+
   const {
     activeMode,
     setMode,
@@ -25,6 +30,7 @@ export default function LiveView() {
     masterDimmer,
     setMasterDimmer,
     getOutput,
+    crossfadeSec,
   } = useLightingStore();
 
   const [channelCount, setChannelCount] = useState(0);
@@ -46,8 +52,10 @@ export default function LiveView() {
       void window.aiLighting.openSetupWindow();
       return;
     }
-    // 브라우저 단독 실행 시 새 탭으로 Setup 라우트
-    window.open(`${window.location.origin}${window.location.pathname}#/setup`, '_blank');
+    window.open(
+      `${window.location.origin}${window.location.pathname}#/setup`,
+      '_blank',
+    );
   };
 
   return (
@@ -57,7 +65,9 @@ export default function LiveView() {
           <h1 className="font-display text-xl font-bold tracking-tight text-white">
             AI Lighting
           </h1>
-          <p className="text-xs text-stage-mute">Live View · 세팅 수치 비노출</p>
+          <p className="text-xs text-stage-mute">
+            Live View · Crossfade {crossfadeSec.toFixed(1)}s · 세팅 수치 비노출
+          </p>
         </div>
         <StatusBadges
           bpm={bpm}
@@ -88,7 +98,7 @@ export default function LiveView() {
       <main className="flex flex-1 flex-col px-6 pb-4">
         <ModeControl mode={activeMode} />
         <p className="mt-2 text-center text-[11px] text-stage-mute/70">
-          엔진 출력 채널 {channelCount}개 (미리보기 · Art-Net 실송출은 Stage 2)
+          엔진 출력 채널 {channelCount}개 · 우선순위 Blackout→Safe→Hold→Override→Mode
         </p>
       </main>
 

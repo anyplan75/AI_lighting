@@ -1,0 +1,129 @@
+/**
+ * 메인 프로세스 공유 스토어.
+ * src와 타입을 맞추되, Electron 번들이 src 런타임에 묶이지 않도록
+ * 기본값은 여기서 직접 둔다.
+ */
+
+export interface SharedFftBands {
+  low: number;
+  mid: number;
+  high: number;
+}
+
+export interface SharedReactivePreset {
+  id: string;
+  label: string;
+  threshold: number;
+  gain: number;
+  attackSec: number;
+  releaseSec: number;
+  bandWeights: SharedFftBands;
+}
+
+export interface SharedSyncState {
+  bpm: number;
+  syncSource: string;
+  outputProfile: string;
+  activeMode: 'timeline' | 'section' | 'reactive';
+  masterDimmer: number;
+  analysis: unknown | null;
+  cueTimeline: unknown | null;
+  playheadSec: number;
+  playing: boolean;
+  playbackRate: number;
+  loopEnabled: boolean;
+  loopSectionId: string | null;
+  activeSectionId: string | null;
+  reactivePresetId: string;
+  reactivePresets: SharedReactivePreset[];
+  fftBands: SharedFftBands;
+  reactiveLevel: number;
+  crossfadeSec: number;
+  audioFileName: string | null;
+  audioStorageKey: string | null;
+}
+
+export type SharedSyncPatch = Partial<SharedSyncState>;
+
+const DEFAULT_PRESETS: SharedReactivePreset[] = [
+  {
+    id: 'worship-ballad',
+    label: '예배/발라드',
+    threshold: 0.12,
+    gain: 1.4,
+    attackSec: 0.18,
+    releaseSec: 0.55,
+    bandWeights: { low: 0.45, mid: 1, high: 0.35 },
+  },
+  {
+    id: 'band-rock',
+    label: '밴드/록',
+    threshold: 0.18,
+    gain: 1.8,
+    attackSec: 0.05,
+    releaseSec: 0.28,
+    bandWeights: { low: 1, mid: 0.9, high: 0.7 },
+  },
+  {
+    id: 'edm-festival',
+    label: 'EDM/페스티벌',
+    threshold: 0.22,
+    gain: 2.2,
+    attackSec: 0.02,
+    releaseSec: 0.15,
+    bandWeights: { low: 1.2, mid: 0.6, high: 1 },
+  },
+  {
+    id: 'calm-breath',
+    label: '잔잔한 호흡',
+    threshold: 0.08,
+    gain: 1.1,
+    attackSec: 0.35,
+    releaseSec: 0.9,
+    bandWeights: { low: 0.6, mid: 0.8, high: 0.25 },
+  },
+];
+
+function createDefaultSharedState(): SharedSyncState {
+  return {
+    bpm: 120,
+    syncSource: 'Audio File',
+    outputProfile: 'Art-Net Main',
+    activeMode: 'timeline',
+    masterDimmer: 1,
+    analysis: null,
+    cueTimeline: null,
+    playheadSec: 0,
+    playing: false,
+    playbackRate: 1,
+    loopEnabled: false,
+    loopSectionId: null,
+    activeSectionId: null,
+    reactivePresetId: DEFAULT_PRESETS[0]!.id,
+    reactivePresets: DEFAULT_PRESETS.map((p) => ({
+      ...p,
+      bandWeights: { ...p.bandWeights },
+    })),
+    fftBands: { low: 0, mid: 0, high: 0 },
+    reactiveLevel: 0,
+    crossfadeSec: 0.5,
+    audioFileName: null,
+    audioStorageKey: null,
+  };
+}
+
+let state: SharedSyncState = createDefaultSharedState();
+
+export function getSharedState(): SharedSyncState {
+  return state;
+}
+
+export function patchSharedState(patch: SharedSyncPatch): SharedSyncState {
+  state = { ...state, ...patch };
+  return state;
+}
+
+export function replaceSharedState(next: SharedSyncState): SharedSyncState {
+  state = next;
+  return state;
+}

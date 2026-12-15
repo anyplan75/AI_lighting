@@ -1,0 +1,30 @@
+import type { AudioAnalysisResult, FftBands, ReactivePreset } from '../audio/types';
+import type { CueTimeline } from '../cues/types';
+import type { LiveMode } from '../engine/types';
+
+/** Live ↔ Setup 창이 IPC로 동기화하는 공유 상태 (blob URL 제외) */
+export interface SharedSyncState {
+  bpm: number;
+  syncSource: string;
+  outputProfile: string;
+  activeMode: LiveMode;
+  masterDimmer: number;
+  analysis: AudioAnalysisResult | null;
+  cueTimeline: CueTimeline | null;
+  playheadSec: number;
+  playing: boolean;
+  playbackRate: number;
+  loopEnabled: boolean;
+  loopSectionId: string | null;
+  activeSectionId: string | null;
+  reactivePresetId: string;
+  reactivePresets: ReactivePreset[];
+  fftBands: FftBands;
+  reactiveLevel: number;
+  crossfadeSec: number;
+  audioFileName: string | null;
+  /** 메인 프로세스에 저장된 음원 상대 키 (있으면 재로드 가능) */
+  audioStorageKey: string | null;
+}
+
+export type SharedSyncPatch = Partial<SharedSyncState>;
