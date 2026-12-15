@@ -66,6 +66,16 @@ export type AiLightingApi = {
   loadPatchJson: (fileName?: string) => Promise<string | null>;
   saveArtNetProfilesJson: (json: string) => Promise<{ path: string }>;
   loadArtNetProfilesJson: () => Promise<string | null>;
+  saveInventoryJson: (json: string) => Promise<{ path: string }>;
+  loadInventoryJson: () => Promise<string | null>;
+  saveStageFormJson: (json: string) => Promise<{ path: string }>;
+  loadStageFormJson: () => Promise<string | null>;
+  saveLlmSettingsJson: (json: string) => Promise<{ path: string }>;
+  loadLlmSettingsJson: () => Promise<string | null>;
+  savePlacementJson: (json: string) => Promise<{ path: string }>;
+  loadPlacementJson: () => Promise<string | null>;
+  saveLlmApiKey: (key: string) => Promise<{ hasApiKey: boolean }>;
+  loadLlmApiKey: () => Promise<string | null>;
 };
 
 const api: AiLightingApi = {
@@ -109,6 +119,19 @@ const api: AiLightingApi = {
   saveArtNetProfilesJson: (json) =>
     ipcRenderer.invoke('artnet:save-profiles', { json }),
   loadArtNetProfilesJson: () => ipcRenderer.invoke('artnet:load-profiles'),
+  saveInventoryJson: (json) =>
+    ipcRenderer.invoke('inventory:save-json', { json }),
+  loadInventoryJson: () => ipcRenderer.invoke('inventory:load-json'),
+  saveStageFormJson: (json) => ipcRenderer.invoke('stage:save-form', { json }),
+  loadStageFormJson: () => ipcRenderer.invoke('stage:load-form'),
+  saveLlmSettingsJson: (json) =>
+    ipcRenderer.invoke('ai:save-settings', { json }),
+  loadLlmSettingsJson: () => ipcRenderer.invoke('ai:load-settings'),
+  savePlacementJson: (json) =>
+    ipcRenderer.invoke('ai:save-placement', { json }),
+  loadPlacementJson: () => ipcRenderer.invoke('ai:load-placement'),
+  saveLlmApiKey: (key) => ipcRenderer.invoke('ai:save-api-key', key),
+  loadLlmApiKey: () => ipcRenderer.invoke('ai:load-api-key'),
 };
 
 contextBridge.exposeInMainWorld('aiLighting', api);

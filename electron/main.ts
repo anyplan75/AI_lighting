@@ -43,6 +43,10 @@ function dataDir(): string {
   fs.mkdirSync(path.join(dir, 'cues'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'patch'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'artnet'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'inventory'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'stage'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'ai'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'secrets'), { recursive: true });
   return dir;
 }
 
@@ -246,6 +250,87 @@ app.whenReady().then(async () => {
     const target = path.join(dataDir(), 'artnet', 'profiles.json');
     if (!fs.existsSync(target)) return null;
     return fs.readFileSync(target, 'utf8');
+  });
+
+  ipcMain.handle(
+    'inventory:save-json',
+    async (_event, payload: { json: string }) => {
+      const target = path.join(dataDir(), 'inventory', 'inventory.json');
+      fs.writeFileSync(target, payload.json, 'utf8');
+      return { path: target };
+    },
+  );
+
+  ipcMain.handle('inventory:load-json', async () => {
+    const target = path.join(dataDir(), 'inventory', 'inventory.json');
+    if (!fs.existsSync(target)) return null;
+    return fs.readFileSync(target, 'utf8');
+  });
+
+  ipcMain.handle(
+    'stage:save-form',
+    async (_event, payload: { json: string }) => {
+      const target = path.join(dataDir(), 'stage', 'form.json');
+      fs.writeFileSync(target, payload.json, 'utf8');
+      return { path: target };
+    },
+  );
+
+  ipcMain.handle('stage:load-form', async () => {
+    const target = path.join(dataDir(), 'stage', 'form.json');
+    if (!fs.existsSync(target)) return null;
+    return fs.readFileSync(target, 'utf8');
+  });
+
+  ipcMain.handle(
+    'ai:save-settings',
+    async (_event, payload: { json: string }) => {
+      const target = path.join(dataDir(), 'ai', 'llm-settings.json');
+      fs.writeFileSync(target, payload.json, 'utf8');
+      return { path: target };
+    },
+  );
+
+  ipcMain.handle('ai:load-settings', async () => {
+    const target = path.join(dataDir(), 'ai', 'llm-settings.json');
+    if (!fs.existsSync(target)) return null;
+    return fs.readFileSync(target, 'utf8');
+  });
+
+  ipcMain.handle(
+    'ai:save-placement',
+    async (_event, payload: { json: string }) => {
+      const target = path.join(dataDir(), 'ai', 'placement.json');
+      fs.writeFileSync(target, payload.json, 'utf8');
+      return { path: target };
+    },
+  );
+
+  ipcMain.handle('ai:load-placement', async () => {
+    const target = path.join(dataDir(), 'ai', 'placement.json');
+    if (!fs.existsSync(target)) return null;
+    return fs.readFileSync(target, 'utf8');
+  });
+
+  /** API 키는 userData/ai-lighting/secrets 에만. 코드·로그에 남기지 않음 */
+  ipcMain.handle('ai:save-api-key', async (_event, key: string) => {
+    const target = path.join(dataDir(), 'secrets', 'llm-api-key');
+    const trimmed = (key ?? '').trim();
+    if (!trimmed) {
+      if (fs.existsSync(target)) fs.unlinkSync(target);
+      return { hasApiKey: false };
+    }
+    fs.writeFileSync(target, trimmed, 'utf8');
+    return { hasApiKey: true };
+  });
+
+  ipcMain.handle('ai:load-api-key', async () => {
+    const target = path.join(dataDir(), 'secrets', 'llm-api-key');
+    if (!fs.existsSync(target)) {
+      // 환경변수 폴백 (프로세스에만, 파일로 복사하지 않음)
+      return process.env.LLM_API_KEY?.trim() || null;
+    }
+    return fs.readFileSync(target, 'utf8').trim() || null;
   });
 
   ipcMain.handle(

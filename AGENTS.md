@@ -18,7 +18,7 @@ npm run electron:dev     # Vite + Electron Live 창 (vite-plugin-electron)
 npm run dev              # 동일 (Electron 포함). Setup은 앱 내 「Setup 창 열기」또는 #/setup
 ```
 
-Setup에서 패치·Art-Net 프로파일·무대 프리뷰·I/O 라우팅, MP3/WAV 로드 → 분석/큐 JSON 저장. Live에서 모드1(타임라인)·2(섹션)·3(FFT 반응) + Art-Net 송출 확인.
+Setup에서 인벤토리·무대 폼·AI 배치(LLM/Ollama·규칙 폴백)·패치·Art-Net·2D 프리뷰·I/O, MP3/WAV 로드 → 분석/큐 JSON 저장. Live에서 모드1(타임라인)·2(섹션)·3(FFT 반응) + Art-Net 송출 확인(Live UI에 채널·세팅 비노출).
 
 ## 꼭 지킬 것
 

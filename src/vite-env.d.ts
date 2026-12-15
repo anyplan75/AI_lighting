@@ -75,6 +75,16 @@ declare global {
       loadPatchJson?: (fileName?: string) => Promise<string | null>;
       saveArtNetProfilesJson?: (json: string) => Promise<{ path: string }>;
       loadArtNetProfilesJson?: () => Promise<string | null>;
+      saveInventoryJson?: (json: string) => Promise<{ path: string }>;
+      loadInventoryJson?: () => Promise<string | null>;
+      saveStageFormJson?: (json: string) => Promise<{ path: string }>;
+      loadStageFormJson?: () => Promise<string | null>;
+      saveLlmSettingsJson?: (json: string) => Promise<{ path: string }>;
+      loadLlmSettingsJson?: () => Promise<string | null>;
+      savePlacementJson?: (json: string) => Promise<{ path: string }>;
+      loadPlacementJson?: () => Promise<string | null>;
+      saveLlmApiKey?: (key: string) => Promise<{ hasApiKey: boolean }>;
+      loadLlmApiKey?: () => Promise<string | null>;
     };
   }
 }

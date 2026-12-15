@@ -11,6 +11,10 @@ import StagePreviewCanvas from './setup/StagePreviewCanvas';
 import ArtNetProfilePanel from './setup/ArtNetProfilePanel';
 import IoRoutingPanel from './setup/IoRoutingPanel';
 import PatchPanel from './setup/PatchPanel';
+import InventoryPanel from './setup/InventoryPanel';
+import StageFormPanel from './setup/StageFormPanel';
+import LlmSettingsPanel from './setup/LlmSettingsPanel';
+import AiPlacementPanel from './setup/AiPlacementPanel';
 
 export default function SetupView() {
   useSharedSync();
@@ -23,6 +27,7 @@ export default function SetupView() {
   const setSyncSource = useLightingStore((s) => s.setSyncSource);
   const outputProfile = useLightingStore((s) => s.outputProfile);
   const outputRouting = useLightingStore((s) => s.outputRouting);
+  const loadStage4Persisted = useLightingStore((s) => s.loadStage4Persisted);
 
   const [backend, setBackend] = useState({
     artnet: false,
@@ -34,6 +39,7 @@ export default function SetupView() {
 
   useEffect(() => {
     document.title = 'AI Lighting — Setup & Stage';
+    void loadStage4Persisted();
     const tick = () => {
       void window.aiLighting?.getBackendStatus().then((s) => {
         if (!s) return;
@@ -49,7 +55,7 @@ export default function SetupView() {
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [loadStage4Persisted]);
 
   return (
     <div className="min-h-screen px-6 py-6">
@@ -58,13 +64,17 @@ export default function SetupView() {
           Setup & Stage View
         </h1>
         <p className="mt-1 text-sm text-stage-mute">
-          패치·Art-Net·무대 프리뷰·외부 I/O는 이 창에서 다룹니다. Live와 IPC로
+          인벤토리·AI 배치·패치·Art-Net·무대 프리뷰·외부 I/O. Live와 IPC로
           동기화됩니다.
         </p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <StagePreviewCanvas />
+        <InventoryPanel />
+        <StageFormPanel />
+        <LlmSettingsPanel />
+        <AiPlacementPanel />
         <PatchPanel />
         <ArtNetProfilePanel />
         <IoRoutingPanel />

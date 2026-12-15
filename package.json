@@ -1,6 +1,6 @@
 {
   "name": "ai-lighting",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Art-Net 우선 조명 자동화 및 라이브 제어",
   "main": "dist-electron/main.js",
