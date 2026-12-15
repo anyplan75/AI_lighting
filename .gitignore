@@ -2,6 +2,9 @@ node_modules/
 dist/
 dist-electron/
 EXE/
+*.provisionprofile
+build/helper-profiles/
+build/mac_app_store.provisionprofile
 .DS_Store
 *.log
 .env

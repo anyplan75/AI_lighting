@@ -3,15 +3,20 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 /**
- * Companion 로컬 HTTP REST + WebSocket + Tally.
- * 127.0.0.1 전용. 로컬 토큰·CORS 허용목록·명령 허용목록 적용.
+ * Companion HTTP REST + WebSocket + Tally + 원격 조작 UI.
+ * 기본 bind 0.0.0.0(LAN). Bearer/X-Companion-Token·CORS·명령 허용목록 적용.
+ * COMPANION_BIND=127.0.0.1 이면 로컬만.
  */
 import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { ServerResponse, IncomingMessage } from 'node:http';
 import type { SharedSyncState } from './sharedStore';
 import { getSharedState, patchSharedState } from './sharedStore';
 import { parseCompanionCommand } from '../src/companion/commands';
+import { buildRemoteCatalog } from './remoteCatalog';
 
 export type CompanionCommandPayload = Record<string, unknown>;
 
@@ -32,11 +37,12 @@ export interface CompanionServerDeps {
 }
 
 export interface CompanionServer {
-  start(port?: number): Promise<number>;
+  start(port?: number, bindHost?: string): Promise<number>;
   stop(): Promise<void>;
   publishTally(): void;
   readonly running: boolean;
   readonly port: number;
+  readonly bindHost: string;
 }
 
 interface WsClient {
@@ -53,22 +59,105 @@ const CORS_ALLOW_ORIGINS = new Set([
   'null',
 ]);
 
+function isPrivateLanHost(hostname: string): boolean {
+  if (hostname === '127.0.0.1' || hostname === 'localhost') return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)) return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(hostname)) return true;
+  const m = /^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(hostname);
+  if (m) {
+    const n = Number(m[1]);
+    return n >= 16 && n <= 31;
+  }
+  return false;
+}
+
 function originAllowed(origin: string | undefined): boolean {
   if (!origin) return true; // curl·네이티브 클라(Origin 없음)
   if (CORS_ALLOW_ORIGINS.has(origin)) return true;
-  // Vite 개발 포트 유동
   try {
     const u = new URL(origin);
-    if (
-      (u.hostname === '127.0.0.1' || u.hostname === 'localhost') &&
-      (u.protocol === 'http:' || u.protocol === 'https:')
-    ) {
-      return true;
-    }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    // 로컬 Vite·같은 LAN에서 Companion 원격 UI/개발 서버
+    if (isPrivateLanHost(u.hostname)) return true;
   } catch {
     /* ignore */
   }
   return false;
+}
+
+function resolveRemoteUiRoot(): string | null {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.join(here, 'remote-ui'),
+    path.join(here, '..', 'electron', 'remote-ui'),
+    path.join(process.cwd(), 'electron', 'remote-ui'),
+  ];
+  for (const dir of candidates) {
+    try {
+      if (fs.existsSync(path.join(dir, 'index.html'))) return dir;
+    } catch {
+      /* ignore */
+    }
+  }
+  return null;
+}
+
+const REMOTE_MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+function tryServeRemoteUi(
+  req: IncomingMessage,
+  res: ServerResponse,
+  pathName: string,
+  origin: string | undefined,
+): boolean {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  const root = resolveRemoteUiRoot();
+  if (!root) return false;
+
+  let rel = pathName;
+  if (rel === '/' || rel === '/remote' || rel === '/remote/') {
+    rel = '/index.html';
+  } else if (rel.startsWith('/remote/')) {
+    rel = rel.slice('/remote'.length);
+  } else if (
+    rel === '/remote.css' ||
+    rel === '/remote.js' ||
+    rel === '/index.html'
+  ) {
+    // ok at root
+  } else {
+    return false;
+  }
+
+  const safe = path.normalize(rel).replace(/^(\.\.[/\\])+/, '');
+  const filePath = path.join(root, safe);
+  if (!filePath.startsWith(root)) {
+    res.writeHead(403);
+    res.end();
+    return true;
+  }
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    return false;
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  const type = REMOTE_MIME[ext] ?? 'application/octet-stream';
+  const body = fs.readFileSync(filePath);
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': body.length,
+    'Cache-Control': 'no-store',
+    ...corsHeaders(origin),
+  });
+  if (req.method !== 'HEAD') res.write(body);
+  res.end();
+  return true;
 }
 
 function corsHeaders(origin: string | undefined): Record<string, string> {
@@ -276,6 +365,7 @@ export function createCompanionServer(
   let server: http.Server | null = null;
   let running = false;
   let port = 3920;
+  let bindHost = '0.0.0.0';
   const clients = new Set<WsClient>();
   let tallyTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -324,9 +414,25 @@ export function createCompanionServer(
       return;
     }
 
+    // 원격 UI 정적 파일 — 무인증(API는 토큰 필수)
+    if (tryServeRemoteUi(req, res, pathName, origin)) return;
+
     // health만 무인증 (로컬 생존 확인)
     if (req.method === 'GET' && (pathName === '/health' || pathName === '/api/health')) {
-      json(res, 200, { ok: true, stage: 5, companion: true, port, auth: true }, origin);
+      json(
+        res,
+        200,
+        {
+          ok: true,
+          stage: 5,
+          companion: true,
+          port,
+          bindHost,
+          auth: true,
+          remoteUi: '/remote/',
+        },
+        origin,
+      );
       return;
     }
 
@@ -338,8 +444,14 @@ export function createCompanionServer(
       return;
     }
 
+    if (req.method === 'GET' && (pathName === '/api/remote' || pathName === '/api/remote-catalog')) {
+      json(res, 200, buildRemoteCatalog(getSharedState()), origin);
+      return;
+    }
+
     if (req.method === 'GET' && pathName === '/api/state') {
       const s = getSharedState();
+      const catalog = buildRemoteCatalog(s);
       json(
         res,
         200,
@@ -353,7 +465,11 @@ export function createCompanionServer(
           activeOverrideId: s.activeOverrideId,
           reactivePresetId: s.reactivePresetId,
           loopEnabled: s.loopEnabled,
+          loopSectionId: s.loopSectionId,
           activeSectionId: s.activeSectionId,
+          sections: catalog.sections,
+          presets: catalog.presets,
+          overrides: catalog.overrides,
         },
         origin,
       );
@@ -498,16 +614,20 @@ export function createCompanionServer(
     get port() {
       return port;
     },
+    get bindHost() {
+      return bindHost;
+    },
 
     publishTally: publish,
 
-    start(listenPort = 3920) {
+    start(listenPort = 3920, host = '0.0.0.0') {
       return new Promise((resolve, reject) => {
         if (server) {
           resolve(port);
           return;
         }
         port = listenPort;
+        bindHost = host || '0.0.0.0';
         server = http.createServer((req, res) => {
           void handleApi(req, res);
         });
@@ -597,12 +717,12 @@ export function createCompanionServer(
         });
 
         server.once('error', reject);
-        server.listen(listenPort, '127.0.0.1', () => {
+        server.listen(listenPort, bindHost, () => {
           running = true;
           tallyTimer = setInterval(publish, 1000);
           if (process.env.NODE_ENV !== 'production') {
             console.log(
-              `[Companion] REST/WS http://127.0.0.1:${listenPort}/ (token required)`,
+              `[Companion] REST/WS/remote http://${bindHost}:${listenPort}/ (token required)`,
             );
           }
           resolve(listenPort);
