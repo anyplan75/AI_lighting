@@ -19,7 +19,9 @@
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
     "dist:mac": "npm run build && electron-builder --mac dmg dir",
-    "dist:win": "npm run build && electron-builder --win nsis dir"
+    "dist:mas": "npm run build && electron-builder --mac mas --arm64 -c.appId=com.anyplan75.ailighting.remote",
+    "dist:win": "npm run build && electron-builder --win nsis dir",
+    "mas:upload": "bash scripts/mas-deep-sign-and-upload.sh"
   },
   "dependencies": {
     "react": "^19.0.0",
@@ -67,7 +69,26 @@
         "dir"
       ],
       "category": "public.app-category.productivity",
-      "artifactName": "AILighting-mac-${version}.${ext}"
+      "artifactName": "AILighting-mac-${version}.${ext}",
+      "extendInfo": {
+        "ElectronTeamID": "ZJYZ656BL8",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "mas": {
+      "type": "distribution",
+      "category": "public.app-category.productivity",
+      "entitlements": "build/entitlements.mas.plist",
+      "entitlementsInherit": "build/entitlements.mas.inherit.plist",
+      "entitlementsLoginHelper": "build/entitlements.mas.inherit.plist",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "provisioningProfile": "build/mac_app_store.provisionprofile",
+      "identity": "ZJYZ656BL8",
+      "extendInfo": {
+        "ElectronTeamID": "ZJYZ656BL8",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "linux": {
       "target": [
