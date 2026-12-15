@@ -564,15 +564,11 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   runAiPlacement: async (opts) => {
     const s = get();
-    let apiKey: string | null = null;
-    if (s.llmSettings.provider === 'openai-compatible') {
-      apiKey = (await window.aiLighting?.loadLlmApiKey?.()) ?? null;
-    }
+    // 키·프롬프트·규칙 폴백은 main IPC에서만 처리 (렌더러 평문 키 금지)
     const placementRecommendation = await recommendPlacement({
       inventory: s.inventory,
       stage: s.stageForm,
       settings: s.llmSettings,
-      apiKey,
       forceRules: opts?.forceRules,
     });
     set({ placementRecommendation });
@@ -662,11 +658,11 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     if (llm) {
       const { parseLlmSettingsJson } = await import('../inventory/jsonIo');
       patch.llmSettings = parseLlmSettingsJson(llm);
-      const has = await api.loadLlmApiKey?.();
+      const has = await api.hasLlmApiKey?.();
       if (patch.llmSettings) {
         patch.llmSettings = {
           ...patch.llmSettings,
-          hasApiKey: Boolean(has),
+          hasApiKey: Boolean(has?.hasApiKey),
         };
       }
     }

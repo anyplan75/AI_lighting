@@ -8,7 +8,7 @@ import { sampleCrossfade, startCrossfade } from './crossfade';
 import { applyMasterDimmer } from './masterDimmer';
 import { buildUniverseBuffers } from '../patch/universe';
 import { createDefaultStage3Fields } from '../patch/storeFields';
-import { recommendPlacement } from '../ai/recommend';
+import { recommendPlacement } from '../../electron/ai/recommend';
 import {
   DEFAULT_INVENTORY,
   DEFAULT_LLM_SETTINGS,

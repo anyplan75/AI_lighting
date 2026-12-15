@@ -1,9 +1,13 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
 import type {
   InventoryDb,
   LlmSettings,
   PlacementRecommendation,
   StageForm,
-} from '../inventory/types';
+} from '../../src/inventory/types';
 import { eventStyleLabel } from './ruleFallback';
 
 export interface LlmCallOptions {

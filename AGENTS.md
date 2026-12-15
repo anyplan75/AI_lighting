@@ -15,12 +15,31 @@ cd ~/Dev/AI_lighting
 npm install
 npm test                 # 엔진·Companion·페일오버·음원·큐·패치·AI 단위/통합 테스트
 npm run electron:dev     # Vite + Electron Live 창 (vite-plugin-electron)
+npm run build            # 배포 번들 (sourcemap off · minify · drop console)
+npm run scan:leak        # dist/dist-electron 문자열 누출 스캔
+npm run pack             # electron-builder asar 패키지 (선택)
 npm run dev              # 동일 (Electron 포함). Setup은 앱 내 「Setup 창 열기」또는 #/setup
 ```
 
 Setup에서 인벤토리·무대 폼·AI 배치·패치·Art-Net·**DMX/Art-Net 모니터**·I/O, MP3/WAV 로드. Live에서 모드1–3 + 단축키/Companion API + Art-Net 송출(Live UI에 채널·세팅 비노출).
 
-Companion(로컬): `http://127.0.0.1:3920/api/tally` · `POST /api/command` · `ws://127.0.0.1:3920/ws` · OSC `/ailighting/*`.
+Companion(로컬): `http://127.0.0.1:3920` — **Bearer/X-Companion-Token 필수**(health 제외). 토큰은 `userData/.../secrets/companion-token` 또는 Setup/IPC `getCompanionToken`. OSC 기본 `127.0.0.1`(LAN은 `OSC_BIND=0.0.0.0`).
+
+## 전역 앱 보호 및 아키텍처 절대 규칙
+
+전역 앱 보호·서버 분리·배포 보안은 `.cursor/rules/app-protection.mdc`(Grok Build Master Rules)를 절대 규칙으로 따른다. 요약:
+
+| 영역 | 규칙 |
+| --- | --- |
+| 클라이언트(렌더러) | UI·입력·미리보기·단축키만. **API 키·AI 프롬프트·규칙 폴백·추천 알고리즘 금지** |
+| 서버(Electron main) | secrets(0o600)·LLM HTTP·`electron/ai/*` 추천/폴백·Companion 인증·Art-Net/OSC |
+| 비밀 IPC | `ai:has-api-key` / `ai:save-api-key` / `ai:recommend-placement`만. **`ai:load-api-key` 평문 로드 금지** |
+| Companion | 127.0.0.1 + 로컬 토큰 + CORS 허용목록 + 명령 허용목록 |
+| OSC | 기본 bind `127.0.0.1` (`OSC_BIND`로 LAN 선택) |
+| 배포 빌드 | sourcemap OFF · minify · drop console · asar. `npm run scan:leak` 통과 |
+| 엔진 IP 경계 | merge/masterDimmer/crossfade/프리셋 핵심은 main 이전 대상. 단기: AI는 main 전용. 렌더러는 결과·명령만 |
+| 라이선스 | 루트 `LICENSE`(Proprietary) · 주요 소스 SPDX · `NOTICE` 의존성 고지 |
+| 오프라인 | LLM 실패·`provider=none` → main 내 규칙 폴백 |
 
 ## 꼭 지킬 것
 

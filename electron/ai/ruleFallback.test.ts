@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_INVENTORY, DEFAULT_STAGE_FORM } from '../inventory/defaults';
+import { DEFAULT_INVENTORY, DEFAULT_STAGE_FORM } from '../../src/inventory/defaults';
 import { recommendWithRules } from './ruleFallback';
-import { applyPlacementRecommendation } from './applyPlacement';
-import { buildSceneMapping } from './sceneMapping';
+import { applyPlacementRecommendation } from '../../src/ai/applyPlacement';
+import { buildSceneMapping } from '../../src/ai/sceneMapping';
 
 describe('ruleFallback', () => {
   it('보유 수량 안에서 배치하고 부족은 shortage로 분리한다', () => {

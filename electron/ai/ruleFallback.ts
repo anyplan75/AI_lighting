@@ -1,4 +1,8 @@
-import { presetForCategory } from '../inventory/channelPresets';
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+import { presetForCategory } from '../../src/inventory/channelPresets';
 import type {
   EventStyle,
   FixtureCategory,
@@ -10,7 +14,7 @@ import type {
   PlacementRole,
   ShortageItem,
   StageForm,
-} from '../inventory/types';
+} from '../../src/inventory/types';
 
 interface DesiredSlot {
   category: FixtureCategory;

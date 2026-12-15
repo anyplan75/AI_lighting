@@ -1,12 +1,17 @@
 /**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+/**
  * Companion 로컬 HTTP REST + WebSocket + Tally.
- * 127.0.0.1 전용. 명령은 IPC로 렌더러에 전달하고 공유 스토어를 갱신한다.
+ * 127.0.0.1 전용. 로컬 토큰·CORS 허용목록·명령 허용목록 적용.
  */
 import http from 'node:http';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { ServerResponse, IncomingMessage } from 'node:http';
 import type { SharedSyncState } from './sharedStore';
 import { getSharedState, patchSharedState } from './sharedStore';
+import { parseCompanionCommand } from '../src/companion/commands';
 
 export type CompanionCommandPayload = Record<string, unknown>;
 
@@ -22,6 +27,8 @@ export interface CompanionServerDeps {
   dispatchCommand: (cmd: CompanionCommandPayload) => void;
   /** OSC 등으로 Tally를 내보낼 때 */
   onTally?: (tally: Record<string, unknown>) => void;
+  /** 로컬 Bearer 토큰. 비어 있으면 인증 거부 */
+  getToken: () => string;
 }
 
 export interface CompanionServer {
@@ -35,6 +42,48 @@ export interface CompanionServer {
 interface WsClient {
   socket: import('node:net').Socket;
   alive: boolean;
+  authed: boolean;
+}
+
+const CORS_ALLOW_ORIGINS = new Set([
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+  'http://127.0.0.1:4173',
+  'http://localhost:4173',
+  'null',
+]);
+
+function originAllowed(origin: string | undefined): boolean {
+  if (!origin) return true; // curl·네이티브 클라(Origin 없음)
+  if (CORS_ALLOW_ORIGINS.has(origin)) return true;
+  // Vite 개발 포트 유동
+  try {
+    const u = new URL(origin);
+    if (
+      (u.hostname === '127.0.0.1' || u.hostname === 'localhost') &&
+      (u.protocol === 'http:' || u.protocol === 'https:')
+    ) {
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+function corsHeaders(origin: string | undefined): Record<string, string> {
+  if (!origin || !originAllowed(origin)) {
+    return {
+      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Companion-Token',
+    };
+  }
+  return {
+    'Access-Control-Allow-Origin': origin === 'null' ? 'null' : origin,
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Companion-Token',
+    Vary: 'Origin',
+  };
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -46,15 +95,74 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-function json(res: ServerResponse, status: number, body: unknown) {
+function json(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  origin?: string,
+) {
   const data = JSON.stringify(body);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    ...corsHeaders(origin),
   });
   res.end(data);
+}
+
+function tokenEquals(a: string, b: string): boolean {
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) return false;
+  try {
+    return timingSafeEqual(ba, bb);
+  } catch {
+    return false;
+  }
+}
+
+function extractToken(req: IncomingMessage, url: URL): string | null {
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string') {
+    const m = /^Bearer\s+(.+)$/i.exec(auth.trim());
+    if (m?.[1]) return m[1].trim();
+  }
+  const header = req.headers['x-companion-token'];
+  if (typeof header === 'string' && header.trim()) return header.trim();
+  const q = url.searchParams.get('token');
+  if (q?.trim()) return q.trim();
+  return null;
+}
+
+function requireAuth(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  expected: string,
+  origin: string | undefined,
+): boolean {
+  if (!expected) {
+    json(res, 503, { ok: false, error: 'companion token not ready' }, origin);
+    return false;
+  }
+  const got = extractToken(req, url);
+  if (!got || !tokenEquals(got, expected)) {
+    json(res, 401, { ok: false, error: 'unauthorized' }, origin);
+    return false;
+  }
+  return true;
+}
+
+function sanitizeCommand(
+  raw: unknown,
+  source: string,
+): CompanionCommandPayload | null {
+  const parsed = parseCompanionCommand(raw);
+  if (!parsed) return null;
+  return {
+    ...parsed,
+    source: parsed.source ?? source,
+    at: parsed.at ?? Date.now(),
+  };
 }
 
 function buildTally(
@@ -176,6 +284,7 @@ export function createCompanionServer(
     deps.onTally?.(tally);
     const msg = JSON.stringify({ type: 'tally', data: tally });
     for (const c of clients) {
+      if (!c.authed) continue;
       try {
         wsSendText(c.socket, msg);
       } catch {
@@ -196,69 +305,89 @@ export function createCompanionServer(
 
   async function handleApi(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
-    const path = url.pathname;
+    const pathName = url.pathname;
+    const origin = req.headers.origin;
+
+    if (origin && !originAllowed(origin) && req.method !== 'OPTIONS') {
+      json(res, 403, { ok: false, error: 'origin not allowed' }, origin);
+      return;
+    }
 
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
-      });
+      if (origin && !originAllowed(origin)) {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      res.writeHead(204, corsHeaders(origin));
       res.end();
       return;
     }
 
-    if (req.method === 'GET' && (path === '/health' || path === '/api/health')) {
-      json(res, 200, { ok: true, stage: 5, companion: true, port });
+    // health만 무인증 (로컬 생존 확인)
+    if (req.method === 'GET' && (pathName === '/health' || pathName === '/api/health')) {
+      json(res, 200, { ok: true, stage: 5, companion: true, port, auth: true }, origin);
       return;
     }
 
-    if (req.method === 'GET' && path === '/api/tally') {
-      json(res, 200, buildTally(getSharedState(), deps.getTallyExtras(), port));
+    const token = deps.getToken();
+    if (!requireAuth(req, res, url, token, origin)) return;
+
+    if (req.method === 'GET' && pathName === '/api/tally') {
+      json(res, 200, buildTally(getSharedState(), deps.getTallyExtras(), port), origin);
       return;
     }
 
-    if (req.method === 'GET' && path === '/api/state') {
+    if (req.method === 'GET' && pathName === '/api/state') {
       const s = getSharedState();
-      json(res, 200, {
-        activeMode: s.activeMode,
-        blackout: s.blackout,
-        safeLook: s.safeLook,
-        hold: s.hold,
-        masterDimmer: s.masterDimmer,
-        bpm: s.bpm,
-        activeOverrideId: s.activeOverrideId,
-        reactivePresetId: s.reactivePresetId,
-        loopEnabled: s.loopEnabled,
-        activeSectionId: s.activeSectionId,
-      });
+      json(
+        res,
+        200,
+        {
+          activeMode: s.activeMode,
+          blackout: s.blackout,
+          safeLook: s.safeLook,
+          hold: s.hold,
+          masterDimmer: s.masterDimmer,
+          bpm: s.bpm,
+          activeOverrideId: s.activeOverrideId,
+          reactivePresetId: s.reactivePresetId,
+          loopEnabled: s.loopEnabled,
+          activeSectionId: s.activeSectionId,
+        },
+        origin,
+      );
       return;
     }
 
-    if (req.method === 'POST' && path === '/api/command') {
+    if (req.method === 'POST' && pathName === '/api/command') {
       try {
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
-        const cmd = {
-          ...(typeof body === 'object' && body ? body : {}),
-          source: (body as { source?: string })?.source ?? 'rest',
-          at: Date.now(),
-        } as CompanionCommandPayload;
+        const cmd = sanitizeCommand(body, 'rest');
+        if (!cmd) {
+          json(res, 400, { ok: false, error: 'invalid or disallowed command' }, origin);
+          return;
+        }
         deps.dispatchCommand(cmd);
-        // 즉시 반영 가능한 필드는 공유 스토어에도 힌트
         applyCommandHints(cmd);
         publish();
-        json(res, 200, { ok: true, command: cmd });
+        json(res, 200, { ok: true, command: cmd }, origin);
       } catch (err) {
-        json(res, 400, {
-          ok: false,
-          error: err instanceof Error ? err.message : String(err),
-        });
+        json(
+          res,
+          400,
+          {
+            ok: false,
+            error: err instanceof Error ? err.message : String(err),
+          },
+          origin,
+        );
       }
       return;
     }
 
-    // 편의 REST 단축
+    // 편의 REST 단축 — 허용목록 명령만
     const shortcuts: Record<string, CompanionCommandPayload> = {
       '/api/mode/1': { op: 'setMode', mode: 1 },
       '/api/mode/2': { op: 'setMode', mode: 2 },
@@ -268,30 +397,35 @@ export function createCompanionServer(
       '/api/hold': { op: 'toggleHold' },
       '/api/tap': { op: 'tapTempo' },
     };
-    if (req.method === 'POST' && shortcuts[path]) {
-      const cmd = {
-        ...shortcuts[path],
-        source: 'rest',
-        at: Date.now(),
-      };
+    if (req.method === 'POST' && shortcuts[pathName]) {
+      const cmd = sanitizeCommand(
+        { ...shortcuts[pathName], source: 'rest' },
+        'rest',
+      );
+      if (!cmd) {
+        json(res, 400, { ok: false, error: 'invalid command' }, origin);
+        return;
+      }
       deps.dispatchCommand(cmd);
       applyCommandHints(cmd);
       publish();
-      json(res, 200, { ok: true, command: cmd });
+      json(res, 200, { ok: true, command: cmd }, origin);
       return;
     }
 
-    if (req.method === 'POST' && path === '/api/master') {
+    if (req.method === 'POST' && pathName === '/api/master') {
       try {
         const raw = await readBody(req);
         const body = raw ? JSON.parse(raw) : {};
         const value = Number((body as { value?: number }).value);
-        const cmd = {
-          op: 'setMasterDimmer',
-          value,
-          source: 'rest',
-          at: Date.now(),
-        };
+        const cmd = sanitizeCommand(
+          { op: 'setMasterDimmer', value, source: 'rest' },
+          'rest',
+        );
+        if (!cmd) {
+          json(res, 400, { ok: false, error: 'invalid command' }, origin);
+          return;
+        }
         deps.dispatchCommand(cmd);
         if (Number.isFinite(value)) {
           patchSharedState({
@@ -299,17 +433,22 @@ export function createCompanionServer(
           });
         }
         publish();
-        json(res, 200, { ok: true, command: cmd });
+        json(res, 200, { ok: true, command: cmd }, origin);
       } catch (err) {
-        json(res, 400, {
-          ok: false,
-          error: err instanceof Error ? err.message : String(err),
-        });
+        json(
+          res,
+          400,
+          {
+            ok: false,
+            error: err instanceof Error ? err.message : String(err),
+          },
+          origin,
+        );
       }
       return;
     }
 
-    json(res, 404, { ok: false, error: 'not found' });
+    json(res, 404, { ok: false, error: 'not found' }, origin);
   }
 
   function applyCommandHints(cmd: CompanionCommandPayload) {
@@ -379,6 +518,13 @@ export function createCompanionServer(
             socket.destroy();
             return;
           }
+          const expected = deps.getToken();
+          const got = extractToken(req, url);
+          if (!expected || !got || !tokenEquals(got, expected)) {
+            socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+            socket.destroy();
+            return;
+          }
           const key = req.headers['sec-websocket-key'];
           if (!key || typeof key !== 'string') {
             socket.destroy();
@@ -392,7 +538,7 @@ export function createCompanionServer(
               `Sec-WebSocket-Accept: ${accept}\r\n` +
               '\r\n',
           );
-          const client: WsClient = { socket, alive: true };
+          const client: WsClient = { socket, alive: true, authed: true };
           clients.add(client);
           wsSendText(
             socket,
@@ -421,20 +567,20 @@ export function createCompanionServer(
                   command?: CompanionCommandPayload;
                 };
                 if (obj.type === 'command' && obj.command) {
-                  const cmd = {
-                    ...obj.command,
-                    source: obj.command.source ?? 'ws',
-                    at: Date.now(),
-                  };
+                  const cmd = sanitizeCommand(
+                    { ...obj.command, source: obj.command.source ?? 'ws' },
+                    'ws',
+                  );
+                  if (!cmd) continue;
                   deps.dispatchCommand(cmd);
                   applyCommandHints(cmd);
                   publish();
                 } else if (obj && typeof obj === 'object' && 'op' in (obj as object)) {
-                  const cmd = {
-                    ...(obj as CompanionCommandPayload),
-                    source: 'ws',
-                    at: Date.now(),
-                  };
+                  const cmd = sanitizeCommand(
+                    { ...(obj as CompanionCommandPayload), source: 'ws' },
+                    'ws',
+                  );
+                  if (!cmd) continue;
                   deps.dispatchCommand(cmd);
                   applyCommandHints(cmd);
                   publish();
@@ -454,9 +600,11 @@ export function createCompanionServer(
         server.listen(listenPort, '127.0.0.1', () => {
           running = true;
           tallyTimer = setInterval(publish, 1000);
-          console.log(
-            `[Companion] REST/WS http://127.0.0.1:${listenPort}/  ws://127.0.0.1:${listenPort}/ws`,
-          );
+          if (process.env.NODE_ENV !== 'production') {
+            console.log(
+              `[Companion] REST/WS http://127.0.0.1:${listenPort}/ (token required)`,
+            );
+          }
           resolve(listenPort);
         });
       });

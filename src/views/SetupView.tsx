@@ -14,6 +14,7 @@ import PatchPanel from './setup/PatchPanel';
 import InventoryPanel from './setup/InventoryPanel';
 import StageFormPanel from './setup/StageFormPanel';
 import LlmSettingsPanel from './setup/LlmSettingsPanel';
+import CompanionTokenPanel from './setup/CompanionTokenPanel';
 import AiPlacementPanel from './setup/AiPlacementPanel';
 import DmxMonitorPanel from './setup/DmxMonitorPanel';
 import { useCompanionBridge } from '../hooks/useCompanionBridge';
@@ -79,6 +80,7 @@ export default function SetupView() {
         <InventoryPanel />
         <StageFormPanel />
         <LlmSettingsPanel />
+        <CompanionTokenPanel />
         <AiPlacementPanel />
         <PatchPanel />
         <ArtNetProfilePanel />

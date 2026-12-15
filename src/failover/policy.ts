@@ -1,4 +1,8 @@
 /**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+/**
  * 페일오버 정책 — 오디오/싱크/네트워크 끊김 시
  * 크래시·돌발 암전 없이 Hold 또는 Safe Look으로 전환.
  * Blackout은 절대 자동으로 걸지 않는다.

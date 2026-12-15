@@ -1,4 +1,8 @@
 /**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+/**
  * OSC UDP 수신/송신 — Ableton·Resolume·MA2 공통 브리지.
  * 최소 OSC 1.0 (주소 + int/float/string) 파서·빌더.
  */
@@ -8,7 +12,8 @@ export type OscArg = number | string;
 export type OscMessageHandler = (address: string, args: OscArg[]) => void;
 
 export interface OscBridge {
-  start(port?: number): Promise<void>;
+  /** bindHost 기본 127.0.0.1. LAN 수신은 '0.0.0.0' */
+  start(port?: number, bindHost?: string): Promise<void>;
   stop(): Promise<void>;
   send(host: string, port: number, address: string, args: OscArg[]): void;
   /** 단일 핸들러 교체(하위 호환). null이면 전부 제거 */
@@ -17,12 +22,14 @@ export interface OscBridge {
   addMessageHandler(handler: OscMessageHandler): () => void;
   readonly running: boolean;
   readonly listenPort: number;
+  readonly bindHost: string;
 }
 
 export function createOscBridge(): OscBridge {
   let socket: dgram.Socket | null = null;
   let running = false;
   let listenPort = 9000;
+  let bindHost = '127.0.0.1';
   const handlers = new Set<OscMessageHandler>();
 
   function emit(address: string, args: OscArg[]) {
@@ -42,6 +49,9 @@ export function createOscBridge(): OscBridge {
     get listenPort() {
       return listenPort;
     },
+    get bindHost() {
+      return bindHost;
+    },
 
     onMessage(h) {
       handlers.clear();
@@ -53,13 +63,14 @@ export function createOscBridge(): OscBridge {
       return () => handlers.delete(h);
     },
 
-    async start(port = 9000) {
+    async start(port = 9000, host = '127.0.0.1') {
       if (running) return;
       listenPort = port;
+      bindHost = host || '127.0.0.1';
       socket = dgram.createSocket('udp4');
       await new Promise<void>((resolve, reject) => {
         socket!.once('error', reject);
-        socket!.bind(port, '0.0.0.0', () => {
+        socket!.bind(port, bindHost, () => {
           socket!.removeListener('error', reject);
           resolve();
         });
@@ -73,7 +84,9 @@ export function createOscBridge(): OscBridge {
         }
       });
       running = true;
-      console.log(`[OSC] listen :${port}`);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`[OSC] listen ${bindHost}:${port}`);
+      }
     },
 
     async stop() {
@@ -87,7 +100,9 @@ export function createOscBridge(): OscBridge {
         socket = null;
         s.close(() => resolve());
       });
-      console.log('[OSC] stop');
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('[OSC] stop');
+      }
     },
 
     send(host, port, address, args) {

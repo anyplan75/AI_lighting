@@ -1,3 +1,7 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
 import { contextBridge, ipcRenderer } from 'electron';
 import type { SharedSyncPatch, SharedSyncState } from './sharedStore';
 import type { ArtNetProfileConfig } from './artnet';
@@ -96,7 +100,17 @@ export type AiLightingApi = {
   savePlacementJson: (json: string) => Promise<{ path: string }>;
   loadPlacementJson: () => Promise<string | null>;
   saveLlmApiKey: (key: string) => Promise<{ hasApiKey: boolean }>;
-  loadLlmApiKey: () => Promise<string | null>;
+  clearLlmApiKey: () => Promise<{ hasApiKey: boolean }>;
+  hasLlmApiKey: () => Promise<{ hasApiKey: boolean }>;
+  /** 배치 추천 — main에서만 LLM/규칙 실행. 키·프롬프트 미노출 */
+  recommendPlacement: (payload: {
+    inventory: unknown;
+    stage: unknown;
+    settings: { provider: string; endpoint: string; model: string };
+    forceRules?: boolean;
+    timeoutMs?: number;
+  }) => Promise<unknown>;
+  getCompanionToken: () => Promise<{ token: string; port: number }>;
 };
 
 const api: AiLightingApi = {
@@ -165,7 +179,11 @@ const api: AiLightingApi = {
     ipcRenderer.invoke('ai:save-placement', { json }),
   loadPlacementJson: () => ipcRenderer.invoke('ai:load-placement'),
   saveLlmApiKey: (key) => ipcRenderer.invoke('ai:save-api-key', key),
-  loadLlmApiKey: () => ipcRenderer.invoke('ai:load-api-key'),
+  clearLlmApiKey: () => ipcRenderer.invoke('ai:clear-api-key'),
+  hasLlmApiKey: () => ipcRenderer.invoke('ai:has-api-key'),
+  recommendPlacement: (payload) =>
+    ipcRenderer.invoke('ai:recommend-placement', payload),
+  getCompanionToken: () => ipcRenderer.invoke('companion:get-token'),
 };
 
 contextBridge.exposeInMainWorld('aiLighting', api);
