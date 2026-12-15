@@ -1,0 +1,41 @@
+# AI Lighting — 에이전트 안내
+
+Art-Net 우선 조명 자동화·라이브 제어 앱입니다. Electron + React(TypeScript) + Tailwind + Node(UDP/OSC/HTTP)로 구성합니다.
+
+## 먼저 읽을 것
+
+- `전체구조안내서.md` — 폴더·엔진·창 분리·비밀 파일의 원본. 이 파일과 다르면 안내서가 맞습니다.
+- `작업인계.md` — 지금 상태와 다음 할 일
+- `작업일지.md` 맨 위 2~3개 — 최근 작업
+
+## 실행·검사 (Node.js 20+)
+
+```bash
+cd ~/Dev/AI_lighting
+npm install
+npm test                 # 엔진 HTP/LTP·우선순위·마스터 디머 단위 테스트
+npm run electron:dev     # Vite + Electron Live 창 (vite-plugin-electron)
+npm run dev              # 동일 (Electron 포함). Setup은 앱 내 「Setup 창 열기」또는 #/setup
+```
+
+## 꼭 지킬 것
+
+- Live View에 채널 주소·주파수·복잡한 타임라인 편집기를 노출하지 않습니다.
+- Live와 Setup/Stage는 창(또는 라우트)을 분리합니다. Setup은 팝아웃 BrowserWindow.
+- 엔진 우선순위: Blackout > Safe Look > Hold > Override > 활성 모드.
+- Dimmer = HTP, Color/Pan/Tilt/Strobe = LTP. 마스터 디머는 Dimmer·가상 디머에만.
+- 비밀 값(키·토큰·실기기 IP 등)은 코드에 넣지 말고 `secrets/` 또는 `.env`에 두고 gitignore를 확인합니다.
+- `EXE/`, `node_modules/`, `dist/`, `dist-electron/`는 커밋하지 않습니다.
+- Dev 루트에 파일을 흩뿌리지 않습니다. 작업은 이 폴더(`~/Dev/AI_lighting`)만 사용합니다.
+
+## 작업 방식 (Cursor·Devin 공통)
+
+- 시작: 이 파일 → `작업인계.md` → (필요 시) `전체구조안내서.md` 해당 절 → `작업일지.md` 맨 위.
+- 새 작업은 최신 `main`에서 브랜치: Cursor `cursor/<설명>-<4자리>`, Devin `devin/<설명>`.
+- 끝나면 `작업인계.md`·`작업일지.md`를 갱신하고 PR로 `main`에 합칩니다.
+- 구조·실행 명령·데이터 경로가 바뀌면 같은 PR에서 `전체구조안내서.md`도 고칩니다.
+
+## 실행 파일 (EXE 폴더)
+
+- `EXE/<기기>/`에 버전별 보관. 이름: `AILighting-<기기>-<버전>[-빌드N].<확장자>`
+- `EXE/`는 git에 올리지 않습니다.
