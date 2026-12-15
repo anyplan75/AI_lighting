@@ -1,12 +1,14 @@
 import { DEFAULT_REACTIVE_PRESETS } from '../audio/presets';
 import { DEFAULT_CROSSFADE_SEC } from '../engine/crossfade';
+import { createDefaultStage3Fields } from '../patch/storeFields';
 import type { SharedSyncState } from './types';
 
 export function createDefaultSharedState(): SharedSyncState {
+  const stage3 = createDefaultStage3Fields();
   return {
     bpm: 120,
     syncSource: 'Audio File',
-    outputProfile: 'Art-Net Main',
+    outputProfile: stage3.artNetProfiles[0]?.name ?? 'Art-Net Main',
     activeMode: 'timeline',
     masterDimmer: 1,
     analysis: null,
@@ -27,5 +29,6 @@ export function createDefaultSharedState(): SharedSyncState {
     crossfadeSec: DEFAULT_CROSSFADE_SEC,
     audioFileName: null,
     audioStorageKey: null,
+    ...stage3,
   };
 }

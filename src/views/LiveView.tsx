@@ -7,10 +7,14 @@ import OverrideDock from '../components/OverrideDock';
 import { useLightingStore } from '../engine/store';
 import { useSharedSync } from '../hooks/useSharedSync';
 import { useAudioEngine } from '../hooks/useAudioEngine';
+import { useArtNetOutput } from '../hooks/useArtNetOutput';
+import { useExternalInputs } from '../hooks/useExternalInputs';
 
 export default function LiveView() {
   useSharedSync();
   useAudioEngine();
+  useArtNetOutput();
+  useExternalInputs();
 
   const {
     activeMode,
@@ -24,6 +28,7 @@ export default function LiveView() {
     bpm,
     syncSource,
     outputProfile,
+    outputRouting,
     overridePads,
     activeOverrideId,
     setOverride,
@@ -72,7 +77,7 @@ export default function LiveView() {
         <StatusBadges
           bpm={bpm}
           syncSource={syncSource}
-          outputProfile={outputProfile}
+          outputProfile={`${outputProfile} · ${outputRouting.mode}`}
         />
         <button
           type="button"

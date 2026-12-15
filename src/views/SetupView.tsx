@@ -1,33 +1,54 @@
 import { useEffect, useState } from 'react';
 import { useLightingStore } from '../engine/store';
 import { useSharedSync } from '../hooks/useSharedSync';
+import { useArtNetOutput } from '../hooks/useArtNetOutput';
+import { useExternalInputs } from '../hooks/useExternalInputs';
 import AudioLoaderPanel from './setup/AudioLoaderPanel';
 import SectionMarkersPanel from './setup/SectionMarkersPanel';
 import CueEditorPanel from './setup/CueEditorPanel';
 import PresetTuningPanel from './setup/PresetTuningPanel';
+import StagePreviewCanvas from './setup/StagePreviewCanvas';
+import ArtNetProfilePanel from './setup/ArtNetProfilePanel';
+import IoRoutingPanel from './setup/IoRoutingPanel';
+import PatchPanel from './setup/PatchPanel';
 
 export default function SetupView() {
   useSharedSync();
+  useArtNetOutput();
+  useExternalInputs();
 
-  const fixtures = useLightingStore((s) => s.fixtures);
-  const outputProfile = useLightingStore((s) => s.outputProfile);
-  const setOutputProfile = useLightingStore((s) => s.setOutputProfile);
   const bpm = useLightingStore((s) => s.bpm);
   const setBpm = useLightingStore((s) => s.setBpm);
   const syncSource = useLightingStore((s) => s.syncSource);
   const setSyncSource = useLightingStore((s) => s.setSyncSource);
+  const outputProfile = useLightingStore((s) => s.outputProfile);
+  const outputRouting = useLightingStore((s) => s.outputRouting);
 
   const [backend, setBackend] = useState({
     artnet: false,
     osc: false,
     http: false,
+    frames: 0,
+    packets: 0,
   });
 
   useEffect(() => {
     document.title = 'AI Lighting — Setup & Stage';
-    void window.aiLighting?.getBackendStatus().then((s) => {
-      if (s) setBackend(s);
-    });
+    const tick = () => {
+      void window.aiLighting?.getBackendStatus().then((s) => {
+        if (!s) return;
+        setBackend({
+          artnet: s.artnet,
+          osc: s.osc,
+          http: s.http,
+          frames: s.artnetStats?.frames ?? 0,
+          packets: s.artnetStats?.packets ?? 0,
+        });
+      });
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
   }, []);
 
   return (
@@ -37,12 +58,16 @@ export default function SetupView() {
           Setup & Stage View
         </h1>
         <p className="mt-1 text-sm text-stage-mute">
-          음원·큐·마커·프리셋은 이 창에서만 다룹니다. Live와 IPC/공유 스토어로
+          패치·Art-Net·무대 프리뷰·외부 I/O는 이 창에서 다룹니다. Live와 IPC로
           동기화됩니다.
         </p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <StagePreviewCanvas />
+        <PatchPanel />
+        <ArtNetProfilePanel />
+        <IoRoutingPanel />
         <AudioLoaderPanel />
         <PresetTuningPanel />
         <SectionMarkersPanel />
@@ -50,17 +75,15 @@ export default function SetupView() {
 
         <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-5">
           <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
-            출력·싱크
+            싱크 · 백엔드
           </h2>
+          <p className="mt-2 text-xs text-stage-mute">
+            출력: {outputProfile} · 모드 {outputRouting.mode}
+            {outputRouting.consoleTarget !== 'none'
+              ? ` / ${outputRouting.consoleTarget}`
+              : ''}
+          </p>
           <label className="mt-4 block text-xs text-stage-mute">
-            출력 프로파일
-            <input
-              className="mt-1 w-full rounded border border-stage-line bg-black/40 px-3 py-2 text-sm text-white"
-              value={outputProfile}
-              onChange={(e) => setOutputProfile(e.target.value)}
-            />
-          </label>
-          <label className="mt-3 block text-xs text-stage-mute">
             BPM
             <input
               type="number"
@@ -88,25 +111,9 @@ export default function SetupView() {
             <StatusChip label="OSC" on={backend.osc} />
             <StatusChip label="HTTP" on={backend.http} />
           </div>
-        </section>
-
-        <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
-            보유 장비 (더미)
-          </h2>
-          <ul className="mt-4 space-y-2">
-            {fixtures.map((fx) => (
-              <li
-                key={fx.id}
-                className="rounded border border-stage-line/80 bg-black/25 px-3 py-2 text-sm"
-              >
-                <div className="font-medium text-white">{fx.name}</div>
-                <div className="mt-0.5 font-mono text-[11px] text-stage-mute">
-                  U{fx.universe} / @{fx.address} · {fx.channels.length}ch
-                </div>
-              </li>
-            ))}
-          </ul>
+          <p className="mt-2 font-mono text-[11px] text-stage-mute">
+            frames {backend.frames} · packets {backend.packets}
+          </p>
         </section>
       </div>
     </div>

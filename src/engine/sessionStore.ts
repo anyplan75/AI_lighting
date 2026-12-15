@@ -24,6 +24,21 @@ import { applyMasterDimmer } from './masterDimmer';
 import type { ChannelValue, LiveMode, OverridePad } from './types';
 import { syncBridge } from '../shared/syncBridge';
 import type { SharedSyncState } from '../shared/types';
+import {
+  createDefaultStage3Fields,
+  getActivePatchSet,
+} from '../patch/storeFields';
+import { patchFixtureToDef } from '../patch/types';
+import type { ArtNetProfile, OutputRouting, PatchSet } from '../patch/types';
+import type {
+  AbletonInputProfile,
+  Ma2OutputProfile,
+  ResolumeInputProfile,
+  TitanOutputProfile,
+} from '../io/types';
+import { serializeArtNetProfiles } from '../patch/jsonIo';
+
+const STAGE3_DEFAULTS = createDefaultStage3Fields();
 
 export interface SessionStore {
   blackout: boolean;
@@ -38,6 +53,21 @@ export interface SessionStore {
   heldValues: ChannelValue[] | null;
   fixtures: typeof DUMMY_FIXTURES;
   overridePads: OverridePad[];
+
+  patchSets: PatchSet[];
+  activePatchSetId: string;
+  artNetProfiles: ArtNetProfile[];
+  activeArtNetProfileId: string;
+  outputRouting: OutputRouting;
+  abletonProfiles: AbletonInputProfile[];
+  activeAbletonProfileId: string;
+  resolumeProfiles: ResolumeInputProfile[];
+  activeResolumeProfileId: string;
+  titanProfiles: TitanOutputProfile[];
+  activeTitanProfileId: string;
+  ma2Profiles: Ma2OutputProfile[];
+  activeMa2ProfileId: string;
+  lastInputSummary: string;
 
   analysis: AudioAnalysisResult | null;
   cueTimeline: CueTimeline | null;
@@ -67,6 +97,21 @@ export interface SessionStore {
   setBpm: (bpm: number) => void;
   setSyncSource: (source: string) => void;
   setOutputProfile: (profile: string) => void;
+  setOutputRouting: (routing: Partial<OutputRouting>) => void;
+  setActiveArtNetProfile: (id: string) => void;
+  upsertArtNetProfile: (profile: ArtNetProfile) => void;
+  setActivePatchSet: (id: string) => void;
+  upsertPatchSet: (set: PatchSet) => void;
+  setActiveAbletonProfile: (id: string) => void;
+  upsertAbletonProfile: (profile: AbletonInputProfile) => void;
+  setActiveResolumeProfile: (id: string) => void;
+  upsertResolumeProfile: (profile: ResolumeInputProfile) => void;
+  setActiveTitanProfile: (id: string) => void;
+  upsertTitanProfile: (profile: TitanOutputProfile) => void;
+  setActiveMa2Profile: (id: string) => void;
+  upsertMa2Profile: (profile: Ma2OutputProfile) => void;
+  setLastInputSummary: (summary: string) => void;
+  persistPatchAndProfiles: () => void;
 
   applyShared: (shared: SharedSyncState) => void;
   setAnalysis: (analysis: AudioAnalysisResult | null, fileName?: string) => void;
@@ -198,6 +243,21 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   fixtures: DUMMY_FIXTURES,
   overridePads: OVERRIDE_PADS,
 
+  patchSets: STAGE3_DEFAULTS.patchSets,
+  activePatchSetId: STAGE3_DEFAULTS.activePatchSetId,
+  artNetProfiles: STAGE3_DEFAULTS.artNetProfiles,
+  activeArtNetProfileId: STAGE3_DEFAULTS.activeArtNetProfileId,
+  outputRouting: STAGE3_DEFAULTS.outputRouting,
+  abletonProfiles: STAGE3_DEFAULTS.abletonProfiles,
+  activeAbletonProfileId: STAGE3_DEFAULTS.activeAbletonProfileId,
+  resolumeProfiles: STAGE3_DEFAULTS.resolumeProfiles,
+  activeResolumeProfileId: STAGE3_DEFAULTS.activeResolumeProfileId,
+  titanProfiles: STAGE3_DEFAULTS.titanProfiles,
+  activeTitanProfileId: STAGE3_DEFAULTS.activeTitanProfileId,
+  ma2Profiles: STAGE3_DEFAULTS.ma2Profiles,
+  activeMa2ProfileId: STAGE3_DEFAULTS.activeMa2ProfileId,
+  lastInputSummary: STAGE3_DEFAULTS.lastInputSummary,
+
   analysis: null,
   cueTimeline: null,
   playheadSec: 0,
@@ -265,7 +325,147 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     void syncBridge.patch({ outputProfile });
   },
 
+  setOutputRouting: (routing) => {
+    const outputRouting = { ...get().outputRouting, ...routing };
+    const outputProfile =
+      get().artNetProfiles.find(
+        (p) => p.id === outputRouting.activeArtNetProfileId,
+      )?.name ?? get().outputProfile;
+    set({
+      outputRouting,
+      activeArtNetProfileId: outputRouting.activeArtNetProfileId,
+      outputProfile,
+    });
+    void syncBridge.patch({
+      outputRouting,
+      activeArtNetProfileId: outputRouting.activeArtNetProfileId,
+      outputProfile,
+    });
+    void window.aiLighting?.setOutputMode?.(
+      outputRouting.mode,
+      outputRouting.consoleTarget,
+    );
+  },
+
+  setActiveArtNetProfile: (id) => {
+    get().setOutputRouting({ activeArtNetProfileId: id });
+  },
+
+  upsertArtNetProfile: (profile) => {
+    const artNetProfiles = [...get().artNetProfiles];
+    const idx = artNetProfiles.findIndex((p) => p.id === profile.id);
+    if (idx >= 0) artNetProfiles[idx] = profile;
+    else artNetProfiles.push(profile);
+    set({ artNetProfiles });
+    void syncBridge.patch({ artNetProfiles });
+    get().persistPatchAndProfiles();
+  },
+
+  setActivePatchSet: (id) => {
+    const setData = get().patchSets.find((p) => p.id === id);
+    const fixtures = setData
+      ? setData.fixtures.map(patchFixtureToDef)
+      : get().fixtures;
+    set({ activePatchSetId: id, fixtures });
+    void syncBridge.patch({ activePatchSetId: id });
+  },
+
+  upsertPatchSet: (patchSet) => {
+    const patchSets = [...get().patchSets];
+    const idx = patchSets.findIndex((p) => p.id === patchSet.id);
+    if (idx >= 0) patchSets[idx] = patchSet;
+    else patchSets.push(patchSet);
+    const fixtures =
+      patchSet.id === get().activePatchSetId
+        ? patchSet.fixtures.map(patchFixtureToDef)
+        : get().fixtures;
+    set({ patchSets, fixtures });
+    void syncBridge.patch({ patchSets });
+    get().persistPatchAndProfiles();
+  },
+
+  setActiveAbletonProfile: (id) => {
+    set({ activeAbletonProfileId: id });
+    void syncBridge.patch({ activeAbletonProfileId: id });
+  },
+
+  upsertAbletonProfile: (profile) => {
+    const abletonProfiles = [...get().abletonProfiles];
+    const idx = abletonProfiles.findIndex((p) => p.id === profile.id);
+    if (idx >= 0) abletonProfiles[idx] = profile;
+    else abletonProfiles.push(profile);
+    set({ abletonProfiles });
+    void syncBridge.patch({ abletonProfiles });
+  },
+
+  setActiveResolumeProfile: (id) => {
+    set({ activeResolumeProfileId: id });
+    void syncBridge.patch({ activeResolumeProfileId: id });
+  },
+
+  upsertResolumeProfile: (profile) => {
+    const resolumeProfiles = [...get().resolumeProfiles];
+    const idx = resolumeProfiles.findIndex((p) => p.id === profile.id);
+    if (idx >= 0) resolumeProfiles[idx] = profile;
+    else resolumeProfiles.push(profile);
+    set({ resolumeProfiles });
+    void syncBridge.patch({ resolumeProfiles });
+  },
+
+  setActiveTitanProfile: (id) => {
+    set({ activeTitanProfileId: id });
+    void syncBridge.patch({ activeTitanProfileId: id });
+  },
+
+  upsertTitanProfile: (profile) => {
+    const titanProfiles = [...get().titanProfiles];
+    const idx = titanProfiles.findIndex((p) => p.id === profile.id);
+    if (idx >= 0) titanProfiles[idx] = profile;
+    else titanProfiles.push(profile);
+    set({ titanProfiles });
+    void syncBridge.patch({ titanProfiles });
+  },
+
+  setActiveMa2Profile: (id) => {
+    set({ activeMa2ProfileId: id });
+    void syncBridge.patch({ activeMa2ProfileId: id });
+  },
+
+  upsertMa2Profile: (profile) => {
+    const ma2Profiles = [...get().ma2Profiles];
+    const idx = ma2Profiles.findIndex((p) => p.id === profile.id);
+    if (idx >= 0) ma2Profiles[idx] = profile;
+    else ma2Profiles.push(profile);
+    set({ ma2Profiles });
+    void syncBridge.patch({ ma2Profiles });
+  },
+
+  setLastInputSummary: (lastInputSummary) => {
+    set({ lastInputSummary });
+    void syncBridge.patch({ lastInputSummary });
+  },
+
+  persistPatchAndProfiles: () => {
+    const s = get();
+    const patchJson = JSON.stringify(s.patchSets, null, 2);
+    const profilesJson = serializeArtNetProfiles(s.artNetProfiles);
+    void window.aiLighting?.savePatchJson?.(patchJson);
+    void window.aiLighting?.saveArtNetProfilesJson?.(profilesJson);
+  },
+
   applyShared: (shared) => {
+    const patchSets = shared.patchSets?.length
+      ? shared.patchSets
+      : get().patchSets;
+    const activePatchSetId =
+      shared.activePatchSetId ?? get().activePatchSetId;
+    const activePatch =
+      patchSets.find((p) => p.id === activePatchSetId) ??
+      getActivePatchSet({
+        ...STAGE3_DEFAULTS,
+        patchSets,
+        activePatchSetId,
+      });
     set({
       bpm: shared.bpm,
       syncSource: shared.syncSource,
@@ -287,6 +487,36 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       crossfadeSec: shared.crossfadeSec,
       audioFileName: shared.audioFileName,
       audioStorageKey: shared.audioStorageKey,
+      patchSets,
+      activePatchSetId,
+      artNetProfiles: shared.artNetProfiles?.length
+        ? shared.artNetProfiles
+        : get().artNetProfiles,
+      activeArtNetProfileId:
+        shared.activeArtNetProfileId ?? get().activeArtNetProfileId,
+      outputRouting: shared.outputRouting ?? get().outputRouting,
+      abletonProfiles: shared.abletonProfiles?.length
+        ? shared.abletonProfiles
+        : get().abletonProfiles,
+      activeAbletonProfileId:
+        shared.activeAbletonProfileId ?? get().activeAbletonProfileId,
+      resolumeProfiles: shared.resolumeProfiles?.length
+        ? shared.resolumeProfiles
+        : get().resolumeProfiles,
+      activeResolumeProfileId:
+        shared.activeResolumeProfileId ?? get().activeResolumeProfileId,
+      titanProfiles: shared.titanProfiles?.length
+        ? shared.titanProfiles
+        : get().titanProfiles,
+      activeTitanProfileId:
+        shared.activeTitanProfileId ?? get().activeTitanProfileId,
+      ma2Profiles: shared.ma2Profiles?.length
+        ? shared.ma2Profiles
+        : get().ma2Profiles,
+      activeMa2ProfileId:
+        shared.activeMa2ProfileId ?? get().activeMa2ProfileId,
+      lastInputSummary: shared.lastInputSummary ?? get().lastInputSummary,
+      fixtures: activePatch.fixtures.map(patchFixtureToDef),
       modeTargetValues: computeModeValues({
         activeMode: shared.activeMode,
         cueTimeline: shared.cueTimeline,

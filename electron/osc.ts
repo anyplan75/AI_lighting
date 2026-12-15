@@ -1,32 +1,159 @@
 /**
- * OSC 수신/송신 스텁 (Stage 1).
- * BPM·외부 트리거 연동은 이후 단계에서 구현한다.
+ * OSC UDP 수신/송신 — Ableton·Resolume·MA2 공통 브리지.
+ * 최소 OSC 1.0 (주소 + int/float/string) 파서·빌더.
  */
+import dgram from 'node:dgram';
+
+export type OscArg = number | string;
+export type OscMessageHandler = (address: string, args: OscArg[]) => void;
+
 export interface OscBridge {
   start(port?: number): Promise<void>;
   stop(): Promise<void>;
-  send(address: string, args: Array<number | string>): void;
+  send(host: string, port: number, address: string, args: OscArg[]): void;
+  onMessage(handler: OscMessageHandler | null): void;
   readonly running: boolean;
+  readonly listenPort: number;
 }
 
 export function createOscBridge(): OscBridge {
+  let socket: dgram.Socket | null = null;
   let running = false;
+  let listenPort = 9000;
+  let handler: OscMessageHandler | null = null;
+
   return {
     get running() {
       return running;
     },
-    async start(port = 9000) {
-      running = true;
-      console.log(`[OSC stub] listen :${port} (Stage1 stub)`);
+    get listenPort() {
+      return listenPort;
     },
+
+    onMessage(h) {
+      handler = h;
+    },
+
+    async start(port = 9000) {
+      if (running) return;
+      listenPort = port;
+      socket = dgram.createSocket('udp4');
+      await new Promise<void>((resolve, reject) => {
+        socket!.once('error', reject);
+        socket!.bind(port, '0.0.0.0', () => {
+          socket!.removeListener('error', reject);
+          resolve();
+        });
+      });
+      socket.on('message', (msg) => {
+        try {
+          const parsed = parseOscPacket(msg);
+          if (parsed) handler?.(parsed.address, parsed.args);
+        } catch {
+          /* malformed */
+        }
+      });
+      running = true;
+      console.log(`[OSC] listen :${port}`);
+    },
+
     async stop() {
       running = false;
-      console.log('[OSC stub] stop');
+      await new Promise<void>((resolve) => {
+        if (!socket) {
+          resolve();
+          return;
+        }
+        const s = socket;
+        socket = null;
+        s.close(() => resolve());
+      });
+      console.log('[OSC] stop');
     },
-    send(address, args) {
-      if (!running) return;
-      void address;
-      void args;
+
+    send(host, port, address, args) {
+      if (!socket || !running) return;
+      const buf = buildOscPacket(address, args);
+      socket.send(buf, 0, buf.length, port, host);
     },
   };
+}
+
+export function parseOscPacket(
+  buf: Buffer,
+): { address: string; args: OscArg[] } | null {
+  if (buf.length < 4) return null;
+  const address = readOscString(buf, 0);
+  if (!address.ok || !address.value.startsWith('/')) return null;
+  let offset = address.next;
+  if (offset >= buf.length) return { address: address.value, args: [] };
+  const typetag = readOscString(buf, offset);
+  if (!typetag.ok || !typetag.value.startsWith(',')) {
+    return { address: address.value, args: [] };
+  }
+  offset = typetag.next;
+  const args: OscArg[] = [];
+  for (const tag of typetag.value.slice(1)) {
+    if (tag === 'i') {
+      args.push(buf.readInt32BE(offset));
+      offset += 4;
+    } else if (tag === 'f') {
+      args.push(buf.readFloatBE(offset));
+      offset += 4;
+    } else if (tag === 's') {
+      const s = readOscString(buf, offset);
+      args.push(s.value);
+      offset = s.next;
+    } else if (tag === 'T') {
+      args.push(1);
+    } else if (tag === 'F') {
+      args.push(0);
+    } else {
+      break;
+    }
+  }
+  return { address: address.value, args };
+}
+
+export function buildOscPacket(address: string, args: OscArg[]): Buffer {
+  const parts: Buffer[] = [writeOscString(address)];
+  let tags = ',';
+  const argBufs: Buffer[] = [];
+  for (const a of args) {
+    if (typeof a === 'string') {
+      tags += 's';
+      argBufs.push(writeOscString(a));
+    } else if (Number.isInteger(a)) {
+      tags += 'i';
+      const b = Buffer.alloc(4);
+      b.writeInt32BE(a);
+      argBufs.push(b);
+    } else {
+      tags += 'f';
+      const b = Buffer.alloc(4);
+      b.writeFloatBE(a);
+      argBufs.push(b);
+    }
+  }
+  parts.push(writeOscString(tags), ...argBufs);
+  return Buffer.concat(parts);
+}
+
+function readOscString(
+  buf: Buffer,
+  offset: number,
+): { ok: boolean; value: string; next: number } {
+  let end = offset;
+  while (end < buf.length && buf[end] !== 0) end++;
+  const value = buf.toString('ascii', offset, end);
+  const next = offset + Math.ceil((end - offset + 1) / 4) * 4;
+  return { ok: true, value, next };
+}
+
+function writeOscString(s: string): Buffer {
+  const str = Buffer.from(s, 'ascii');
+  const size = Math.ceil((str.length + 1) / 4) * 4;
+  const out = Buffer.alloc(size);
+  str.copy(out);
+  return out;
 }

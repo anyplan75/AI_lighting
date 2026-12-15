@@ -2,9 +2,10 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createArtNetSender } from './artnet';
+import { createArtNetSender, type ArtNetProfileConfig } from './artnet';
 import { createOscBridge } from './osc';
 import { createHttpStatusServer } from './http';
+import { createIoHub } from './ioHub';
 import {
   getSharedState,
   patchSharedState,
@@ -26,6 +27,7 @@ let setupWindow: BrowserWindow | null = null;
 const artnet = createArtNetSender();
 const osc = createOscBridge();
 const httpServer = createHttpStatusServer();
+const ioHub = createIoHub({ artnet, osc });
 
 function preloadPath(): string {
   const mjs = path.join(__dirname, 'preload.mjs');
@@ -39,6 +41,8 @@ function dataDir(): string {
   fs.mkdirSync(path.join(dir, 'audio'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'analysis'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'cues'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'patch'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'artnet'), { recursive: true });
   return dir;
 }
 
@@ -114,7 +118,7 @@ function createSetupWindow() {
 app.whenReady().then(async () => {
   dataDir();
   await artnet.start();
-  await osc.start();
+  await osc.start(Number(process.env.OSC_LISTEN_PORT || 9000));
   await httpServer.start(3920);
 
   ipcMain.handle('window:open-setup', async () => {
@@ -125,6 +129,8 @@ app.whenReady().then(async () => {
     artnet: artnet.running,
     osc: osc.running,
     http: httpServer.running,
+    artnetStats: artnet.stats,
+    outputMode: ioHub.getOutputMode(),
   }));
 
   ipcMain.handle('store:get', async () => getSharedState());
@@ -134,9 +140,113 @@ app.whenReady().then(async () => {
     async (event, patch: SharedSyncPatch) => {
       const next = patchSharedState(patch ?? {});
       broadcastStore(event.sender);
+
+      // Art-Net 프로파일·출력 모드 즉시 반영
+      if (patch?.artNetProfiles || patch?.activeArtNetProfileId || patch?.outputRouting) {
+        const state = getSharedState();
+        const profiles = (state.artNetProfiles ?? []) as ArtNetProfileConfig[];
+        const id =
+          state.outputRouting?.activeArtNetProfileId ||
+          state.activeArtNetProfileId;
+        const profile = profiles.find((p) => p.id === id);
+        if (profile) ioHub.applyArtNetProfile(profile);
+        if (state.outputRouting) {
+          ioHub.setOutputMode(
+            state.outputRouting.mode,
+            state.outputRouting.consoleTarget,
+          );
+        }
+      }
       return next;
     },
   );
+
+  ipcMain.handle(
+    'artnet:send-frame',
+    async (_event, universes: Record<string, number[]>) => {
+      return ioHub.sendDmxFrame(universes ?? {});
+    },
+  );
+
+  ipcMain.handle(
+    'artnet:set-profile',
+    async (_event, profile: ArtNetProfileConfig) => {
+      ioHub.applyArtNetProfile(profile);
+      return artnet.getProfile();
+    },
+  );
+
+  ipcMain.handle(
+    'output:set-mode',
+    async (
+      _event,
+      payload: {
+        mode: 'direct' | 'console' | 'parallel';
+        consoleTarget: 'none' | 'titan' | 'ma2';
+      },
+    ) => {
+      ioHub.setOutputMode(payload.mode, payload.consoleTarget);
+      return ioHub.getOutputMode();
+    },
+  );
+
+  ipcMain.handle(
+    'console:titan-fire',
+    async (_event, payload: { userNumber: number; level?: number }) => {
+      return ioHub.fireTitanCue(payload.userNumber, payload.level ?? 1);
+    },
+  );
+
+  ipcMain.handle(
+    'console:ma2-telnet',
+    async (_event, line: string) => {
+      return ioHub.sendMa2Telnet(line);
+    },
+  );
+
+  ipcMain.handle(
+    'console:ma2-osc',
+    async (
+      _event,
+      payload: { address: string; args: Array<number | string> },
+    ) => {
+      return ioHub.sendMa2Osc(payload.address, payload.args);
+    },
+  );
+
+  ipcMain.handle('osc:drain', async () => ioHub.drainRecentOsc());
+
+  ipcMain.handle(
+    'patch:save-json',
+    async (_event, payload: { json: string; fileName?: string }) => {
+      const name = payload.fileName ?? 'patch-sets.json';
+      const target = path.join(dataDir(), 'patch', path.basename(name));
+      fs.writeFileSync(target, payload.json, 'utf8');
+      return { path: target };
+    },
+  );
+
+  ipcMain.handle('patch:load-json', async (_event, fileName?: string) => {
+    const name = fileName ?? 'patch-sets.json';
+    const target = path.join(dataDir(), 'patch', path.basename(name));
+    if (!fs.existsSync(target)) return null;
+    return fs.readFileSync(target, 'utf8');
+  });
+
+  ipcMain.handle(
+    'artnet:save-profiles',
+    async (_event, payload: { json: string }) => {
+      const target = path.join(dataDir(), 'artnet', 'profiles.json');
+      fs.writeFileSync(target, payload.json, 'utf8');
+      return { path: target };
+    },
+  );
+
+  ipcMain.handle('artnet:load-profiles', async () => {
+    const target = path.join(dataDir(), 'artnet', 'profiles.json');
+    if (!fs.existsSync(target)) return null;
+    return fs.readFileSync(target, 'utf8');
+  });
 
   ipcMain.handle(
     'audio:save-buffer',

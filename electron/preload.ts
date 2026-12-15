@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { SharedSyncPatch, SharedSyncState } from './sharedStore';
+import type { ArtNetProfileConfig } from './artnet';
 
 export type AiLightingApi = {
   openSetupWindow: () => Promise<void>;
@@ -7,6 +8,11 @@ export type AiLightingApi = {
     artnet: boolean;
     osc: boolean;
     http: boolean;
+    artnetStats?: { frames: number; packets: number; lastError: string | null };
+    outputMode?: {
+      mode: 'direct' | 'console' | 'parallel';
+      consoleTarget: 'none' | 'titan' | 'ma2';
+    };
   }>;
   getSharedState: () => Promise<SharedSyncState>;
   patchSharedState: (patch: SharedSyncPatch) => Promise<SharedSyncState>;
@@ -28,6 +34,38 @@ export type AiLightingApi = {
     fileName?: string,
   ) => Promise<{ path: string }>;
   loadCuesJson: (fileName?: string) => Promise<string | null>;
+  sendArtNetFrame: (
+    universes: Record<string, number[]>,
+  ) => Promise<{ sent: boolean; reason?: string; packets?: number }>;
+  setArtNetProfile: (
+    profile: ArtNetProfileConfig,
+  ) => Promise<ArtNetProfileConfig | null>;
+  setOutputMode: (
+    mode: 'direct' | 'console' | 'parallel',
+    consoleTarget: 'none' | 'titan' | 'ma2',
+  ) => Promise<{
+    mode: 'direct' | 'console' | 'parallel';
+    consoleTarget: 'none' | 'titan' | 'ma2';
+  }>;
+  fireTitanCue: (
+    userNumber: number,
+    level?: number,
+  ) => Promise<{ ok: boolean; detail: string }>;
+  sendMa2Telnet: (line: string) => Promise<{ ok: boolean; detail: string }>;
+  sendMa2Osc: (
+    address: string,
+    args: Array<number | string>,
+  ) => Promise<{ ok: boolean; detail: string }>;
+  drainOsc: () => Promise<
+    Array<{ address: string; args: unknown[]; at: number }>
+  >;
+  savePatchJson: (
+    json: string,
+    fileName?: string,
+  ) => Promise<{ path: string }>;
+  loadPatchJson: (fileName?: string) => Promise<string | null>;
+  saveArtNetProfilesJson: (json: string) => Promise<{ path: string }>;
+  loadArtNetProfilesJson: () => Promise<string | null>;
 };
 
 const api: AiLightingApi = {
@@ -53,6 +91,24 @@ const api: AiLightingApi = {
   saveCuesJson: (json, fileName) =>
     ipcRenderer.invoke('cues:save-json', { json, fileName }),
   loadCuesJson: (fileName) => ipcRenderer.invoke('cues:load-json', fileName),
+  sendArtNetFrame: (universes) =>
+    ipcRenderer.invoke('artnet:send-frame', universes),
+  setArtNetProfile: (profile) =>
+    ipcRenderer.invoke('artnet:set-profile', profile),
+  setOutputMode: (mode, consoleTarget) =>
+    ipcRenderer.invoke('output:set-mode', { mode, consoleTarget }),
+  fireTitanCue: (userNumber, level) =>
+    ipcRenderer.invoke('console:titan-fire', { userNumber, level }),
+  sendMa2Telnet: (line) => ipcRenderer.invoke('console:ma2-telnet', line),
+  sendMa2Osc: (address, args) =>
+    ipcRenderer.invoke('console:ma2-osc', { address, args }),
+  drainOsc: () => ipcRenderer.invoke('osc:drain'),
+  savePatchJson: (json, fileName) =>
+    ipcRenderer.invoke('patch:save-json', { json, fileName }),
+  loadPatchJson: (fileName) => ipcRenderer.invoke('patch:load-json', fileName),
+  saveArtNetProfilesJson: (json) =>
+    ipcRenderer.invoke('artnet:save-profiles', { json }),
+  loadArtNetProfilesJson: () => ipcRenderer.invoke('artnet:load-profiles'),
 };
 
 contextBridge.exposeInMainWorld('aiLighting', api);
