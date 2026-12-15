@@ -17,7 +17,9 @@ IDENT_INST="3rd Party Mac Developer Installer: JUN CHO (ZJYZ656BL8)"
 TEAM="ZJYZ656BL8"
 BUNDLE="com.anyplan75.ailighting.remote"
 SHORT_VERSION="${SHORT_VERSION:-1.0}"
-BUILD_VERSION="${BUILD_VERSION:-1}"
+BUILD_VERSION="${BUILD_VERSION:-2}"
+# Dock/Finder 표시명 — iOS Remote(「AI Lighting Remote」)와 구분
+DISPLAY_NAME="${DISPLAY_NAME:-AI Lighting}"
 PKG="$ROOT/EXE/AILighting-mac-${SHORT_VERSION}-mas-빌드${BUILD_VERSION}.pkg"
 
 redact() {
@@ -87,7 +89,7 @@ sign_resource() {
   fi
 }
 
-echo "== Info.plist MinOS 12 / $SHORT_VERSION ($BUILD_VERSION) / ElectronTeamID =="
+echo "== Info.plist MinOS 12 / $SHORT_VERSION ($BUILD_VERSION) / display=$DISPLAY_NAME / ElectronTeamID =="
 /usr/libexec/PlistBuddy -c 'Set :LSMinimumSystemVersion 12.0' "$APP/Contents/Info.plist" 2>/dev/null \
   || /usr/libexec/PlistBuddy -c 'Add :LSMinimumSystemVersion string 12.0' "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_VERSION}" "$APP/Contents/Info.plist" 2>/dev/null \
@@ -96,6 +98,10 @@ echo "== Info.plist MinOS 12 / $SHORT_VERSION ($BUILD_VERSION) / ElectronTeamID 
   || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${SHORT_VERSION}" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${BUNDLE}" "$APP/Contents/Info.plist" 2>/dev/null \
   || /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string ${BUNDLE}" "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ${DISPLAY_NAME}" "$APP/Contents/Info.plist" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string ${DISPLAY_NAME}" "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName ${DISPLAY_NAME}" "$APP/Contents/Info.plist" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Add :CFBundleName string ${DISPLAY_NAME}" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :ElectronTeamID ${TEAM}" "$APP/Contents/Info.plist" 2>/dev/null \
   || /usr/libexec/PlistBuddy -c "Add :ElectronTeamID string ${TEAM}" "$APP/Contents/Info.plist"
 
