@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-electron/
+EXE/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+secrets/*
+!secrets/.gitkeep
+*.local
+coverage/
+.vite/

@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react';
+import ModeTabs from '../components/ModeTabs';
+import StatusBadges from '../components/StatusBadges';
+import SafetyControls from '../components/SafetyControls';
+import ModeControl from '../components/ModeControl';
+import OverrideDock from '../components/OverrideDock';
+import { useLightingStore } from '../engine/store';
+
+export default function LiveView() {
+  const {
+    activeMode,
+    setMode,
+    blackout,
+    safeLook,
+    hold,
+    toggleBlackout,
+    toggleSafeLook,
+    toggleHold,
+    bpm,
+    syncSource,
+    outputProfile,
+    overridePads,
+    activeOverrideId,
+    setOverride,
+    masterDimmer,
+    setMasterDimmer,
+    getOutput,
+  } = useLightingStore();
+
+  const [channelCount, setChannelCount] = useState(0);
+
+  useEffect(() => {
+    setChannelCount(getOutput().length);
+  }, [
+    getOutput,
+    blackout,
+    safeLook,
+    hold,
+    activeMode,
+    activeOverrideId,
+    masterDimmer,
+  ]);
+
+  const openSetup = () => {
+    if (window.aiLighting?.openSetupWindow) {
+      void window.aiLighting.openSetupWindow();
+      return;
+    }
+    // 브라우저 단독 실행 시 새 탭으로 Setup 라우트
+    window.open(`${window.location.origin}${window.location.pathname}#/setup`, '_blank');
+  };
+
+  return (
+    <div className="flex h-full min-h-screen flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-stage-line/80 px-6 py-4">
+        <div>
+          <h1 className="font-display text-xl font-bold tracking-tight text-white">
+            AI Lighting
+          </h1>
+          <p className="text-xs text-stage-mute">Live View · 세팅 수치 비노출</p>
+        </div>
+        <StatusBadges
+          bpm={bpm}
+          syncSource={syncSource}
+          outputProfile={outputProfile}
+        />
+        <button
+          type="button"
+          onClick={openSetup}
+          className="rounded-md border border-stage-line bg-stage-panel px-3 py-2 text-xs font-medium text-stage-mute transition hover:border-stage-mute hover:text-white"
+        >
+          Setup 창 열기
+        </button>
+      </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+        <ModeTabs active={activeMode} onChange={setMode} />
+        <SafetyControls
+          safeLook={safeLook}
+          blackout={blackout}
+          hold={hold}
+          onSafeLook={toggleSafeLook}
+          onBlackout={toggleBlackout}
+          onHold={toggleHold}
+        />
+      </div>
+
+      <main className="flex flex-1 flex-col px-6 pb-4">
+        <ModeControl mode={activeMode} />
+        <p className="mt-2 text-center text-[11px] text-stage-mute/70">
+          엔진 출력 채널 {channelCount}개 (미리보기 · Art-Net 실송출은 Stage 2)
+        </p>
+      </main>
+
+      <footer className="px-6 pb-6">
+        <OverrideDock
+          pads={overridePads}
+          activeId={activeOverrideId}
+          masterDimmer={masterDimmer}
+          onPad={setOverride}
+          onMaster={setMasterDimmer}
+        />
+      </footer>
+    </div>
+  );
+}
