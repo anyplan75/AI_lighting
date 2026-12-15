@@ -1,0 +1,259 @@
+:root {
+  color-scheme: dark;
+  --bg0: #070b10;
+  --bg1: #121a24;
+  --panel: rgba(22, 32, 44, 0.92);
+  --line: rgba(148, 163, 184, 0.28);
+  --text: #f4f7fb;
+  --mute: #8b9bb0;
+  --accent: #3dd6c6;
+  --warn: #e8b84a;
+  --danger: #e85d5d;
+  --ok: #5fd68a;
+  --radius: 14px;
+  --font: "Avenir Next", "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+  --display: "Avenir Next Condensed", "Avenir Next", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(120% 80% at 10% -10%, #1a3348 0%, transparent 55%),
+    radial-gradient(90% 60% at 100% 0%, #243018 0%, transparent 45%),
+    linear-gradient(180deg, var(--bg1), var(--bg0));
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+.top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn.ghost {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: transparent;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+h1 {
+  margin: 2px 0 0;
+  font-family: var(--display);
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  margin: 18px 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.conn {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.conn.online {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+}
+
+.conn.offline {
+  color: var(--mute);
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 12px;
+  backdrop-filter: blur(10px);
+}
+
+.auth label {
+  display: block;
+  font-size: 12px;
+  color: var(--mute);
+  margin-bottom: 8px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.row.gap {
+  margin-top: 10px;
+}
+
+input[type='password'],
+input[type='text'],
+input[type='url'] {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 16px;
+}
+
+.auth #host {
+  margin-bottom: 12px;
+}
+
+.hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  border-radius: 12px;
+  min-height: 52px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn.primary {
+  background: var(--accent);
+  color: #041018;
+  border-color: transparent;
+}
+
+.btn.danger {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: #ffd4d4;
+}
+
+.btn.warn {
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  color: #ffe7b0;
+}
+
+.btn.active {
+  background: var(--accent);
+  color: #041018;
+  border-color: transparent;
+}
+
+.btn.flash {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.grid-2,
+.grid-3,
+.grid-4 {
+  display: grid;
+  gap: 8px;
+}
+
+.grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dim-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.tally-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tally-grid span {
+  display: block;
+  font-size: 11px;
+  color: var(--mute);
+}
+
+.tally-grid strong {
+  font-size: 15px;
+}
+
+.flags {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--mute);
+  min-height: 1.2em;
+}
+
+@media (max-width: 520px) {
+  .grid-3,
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tally-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
