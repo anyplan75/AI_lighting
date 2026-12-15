@@ -19,15 +19,21 @@
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
     "dist:mac": "npm run build && electron-builder --mac dmg dir",
-    "dist:win": "npm run build && electron-builder --win nsis dir"
+    "dist:win": "npm run build && electron-builder --win nsis dir",
+    "mobile:sync": "npx cap sync ios",
+    "mobile:ios": "npm run mobile:sync && npx cap open ios",
+    "mobile:ios:testflight": "bash scripts/ios-testflight-upload.sh"
   },
   "dependencies": {
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.0",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",

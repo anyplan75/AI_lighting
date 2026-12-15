@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-electron/
 EXE/
+build/
 .DS_Store
 *.log
 .env
@@ -12,3 +13,9 @@ secrets/*
 *.local
 coverage/
 .vite/
+ios/App/Pods/
+ios/App/App/public/
+ios/DerivedData/
+*.xcuserstate
+xcuserdata/
+mobile-remote/index.html.bak

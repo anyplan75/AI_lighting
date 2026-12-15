@@ -20,12 +20,16 @@ npm run scan:leak        # dist/dist-electron 문자열 누출 스캔
 npm run pack             # electron-builder asar 패키지 (선택)
 npm run dist:mac         # 맥 dmg + dir → EXE/
 npm run dist:win         # 윈도우 nsis + dir (가능 시)
+npm run mobile:sync      # Capacitor iOS 조작 앱에 mobile-remote 동기화
+npm run mobile:ios:testflight  # Archive → TestFlight 업로드 (맥미니 서명)
 npm run dev              # 동일 (Electron 포함). Setup은 앱 내 「Setup 창 열기」또는 #/setup
 ```
 
 Setup에서 인벤토리·무대 폼·AI 배치·패치·Art-Net·**DMX/Art-Net 모니터**·I/O, MP3/WAV 로드. Live에서 모드1–3 + 단축키/Companion API + Art-Net 송출(Live UI에 채널·세팅 비노출).
 
 Companion(기본 LAN `0.0.0.0:3920`): **Bearer/X-Companion-Token 필수**(health·원격 UI 정적 파일 제외). 원격 UI: `http://<맥IP>:3920/remote/` · 토큰은 Setup「Companion 인증」또는 `userData/.../secrets/companion-token`. 로컬만: `COMPANION_BIND=127.0.0.1`. OSC 기본 `127.0.0.1`(LAN은 `OSC_BIND=0.0.0.0`).
+
+iOS 조작 앱(번들 `com.anyplan75.ailighting.remote`): `mobile-remote/` + Capacitor. 앱 설정에서 Companion 호스트·토큰만 입력. Setup/패치 비노출.
 
 ## 전역 앱 보호 및 아키텍처 절대 규칙
 
