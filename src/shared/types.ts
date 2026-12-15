@@ -33,6 +33,8 @@ export interface SharedSyncState extends Stage3SyncFields {
   fftBands: FftBands;
   reactiveLevel: number;
   crossfadeSec: number;
+  /** Live 반응속도 페이더 0(느림)–1(빠름). FFT attack/release 배율에 반영 */
+  responseSpeed: number;
   audioFileName: string | null;
   /** 메인 프로세스에 저장된 음원 상대 키 (있으면 재로드 가능) */
   audioStorageKey: string | null;

@@ -1,38 +1,50 @@
 import type { LiveMode } from '../engine/types';
+import ConsoleLitButton from './console/ConsoleLitButton';
 
-const MODES: Array<{ id: LiveMode; label: string; hint: string }> = [
-  { id: 'timeline', label: '타임라인 MR', hint: '큐·마커 주행' },
-  { id: 'section', label: '섹션 라이브', hint: '구간 점프' },
-  { id: 'reactive', label: '실시간 반응', hint: '오디오 게이트' },
+const MODES: Array<{ id: LiveMode; label: string; short: string }> = [
+  { id: 'timeline', label: '타임라인 MR', short: 'MR' },
+  { id: 'section', label: '섹션 라이브', short: '섹션' },
+  { id: 'reactive', label: '실시간 반응', short: '실시간' },
 ];
 
 interface Props {
   active: LiveMode;
   onChange: (mode: LiveMode) => void;
+  /** 상태바용 콤팩트 */
+  compact?: boolean;
 }
 
-export default function ModeTabs({ active, onChange }: Props) {
+export default function ModeTabs({ active, onChange, compact }: Props) {
   return (
-    <div className="flex gap-2" role="tablist" aria-label="라이브 모드">
+    <div
+      className={['flex gap-1.5', compact ? '' : 'gap-2'].join(' ')}
+      role="tablist"
+      aria-label="라이브 모드"
+    >
       {MODES.map((m) => {
         const selected = m.id === active;
         return (
-          <button
+          <ConsoleLitButton
             key={m.id}
             role="tab"
             aria-selected={selected}
-            type="button"
+            lit={selected}
+            tone="accent"
             onClick={() => onChange(m.id)}
-            className={[
-              'min-w-[9.5rem] rounded-md border px-4 py-3 text-left transition',
-              selected
-                ? 'border-stage-accent bg-stage-accent/15 text-white shadow-[inset_0_0_0_1px_rgba(232,163,23,0.35)]'
-                : 'border-stage-line bg-stage-panel/60 text-stage-mute hover:border-stage-mute hover:text-white',
-            ].join(' ')}
+            className={
+              compact
+                ? 'min-w-[4.5rem] px-2.5 py-2 text-xs'
+                : 'min-w-[9rem] px-4 py-3 text-left text-sm'
+            }
           >
-            <div className="text-sm font-semibold tracking-wide">{m.label}</div>
-            <div className="mt-0.5 text-[11px] opacity-70">{m.hint}</div>
-          </button>
+            {compact ? (
+              m.short
+            ) : (
+              <>
+                <div>{m.label}</div>
+              </>
+            )}
+          </ConsoleLitButton>
         );
       })}
     </div>

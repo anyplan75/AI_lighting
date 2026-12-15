@@ -135,6 +135,8 @@ export interface SessionStore {
   fftBands: FftBands;
   reactiveLevel: number;
   crossfadeSec: number;
+  /** Live 반응속도 0(느림)–1(빠름) */
+  responseSpeed: number;
   audioFileName: string | null;
   audioStorageKey: string | null;
   crossfade: CrossfadeState | null;
@@ -147,6 +149,8 @@ export interface SessionStore {
   toggleHold: () => void;
   setOverride: (padId: string | null) => void;
   setMasterDimmer: (value: number) => void;
+  setCrossfadeSec: (sec: number) => void;
+  setResponseSpeed: (speed: number) => void;
   setBpm: (bpm: number) => void;
   setSyncSource: (source: string) => void;
   setOutputProfile: (profile: string) => void;
@@ -350,6 +354,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   fftBands: { low: 0, mid: 0, high: 0 },
   reactiveLevel: 0,
   crossfadeSec: DEFAULT_CROSSFADE_SEC,
+  responseSpeed: 0.5,
   audioFileName: null,
   audioStorageKey: null,
   crossfade: null,
@@ -401,6 +406,16 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     const masterDimmer = Math.min(1, Math.max(0, value));
     set({ masterDimmer });
     void syncBridge.patch({ masterDimmer });
+  },
+  setCrossfadeSec: (sec) => {
+    const crossfadeSec = Math.min(5, Math.max(0.05, sec));
+    set({ crossfadeSec });
+    void syncBridge.patch({ crossfadeSec });
+  },
+  setResponseSpeed: (speed) => {
+    const responseSpeed = Math.min(1, Math.max(0, speed));
+    set({ responseSpeed });
+    void syncBridge.patch({ responseSpeed });
   },
   setBpm: (bpm) => {
     set({ bpm });
@@ -730,6 +745,10 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       fftBands: shared.fftBands,
       reactiveLevel: shared.reactiveLevel,
       crossfadeSec: shared.crossfadeSec,
+      responseSpeed:
+        shared.responseSpeed !== undefined
+          ? shared.responseSpeed
+          : get().responseSpeed,
       audioFileName: shared.audioFileName,
       audioStorageKey: shared.audioStorageKey,
       patchSets,

@@ -77,7 +77,7 @@ export default function IoRoutingPanel() {
   };
 
   return (
-    <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-5 lg:col-span-2">
+    <section className="rounded-sm border border-stage-line bg-stage-panel/70 p-5 lg:col-span-2">
       <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
         인풋 · 아웃풋 라우팅
       </h2>

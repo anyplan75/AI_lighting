@@ -1,6 +1,7 @@
 import { useSessionStore } from '../../../engine/sessionStore';
+import ConsoleLitButton from '../../../components/console/ConsoleLitButton';
 
-/** 모드3 — FFT 저/중/고 + 프리셋 원터치 (Threshold 세부는 Setup) */
+/** 모드3 — FFT + 프리셋 원터치 (Threshold 세부는 Setup) */
 export default function ReactiveMode() {
   const fftBands = useSessionStore((s) => s.fftBands);
   const reactiveLevel = useSessionStore((s) => s.reactiveLevel);
@@ -14,63 +15,60 @@ export default function ReactiveMode() {
   const active = presets.find((p) => p.id === reactivePresetId) ?? presets[0];
 
   return (
-    <div className="flex h-full min-h-[300px] flex-col gap-6 rounded-xl border border-stage-line/80 bg-gradient-to-b from-stage-panel/90 to-stage-bg/40 px-6 py-8 shadow-[0_20px_60px_rgba(0,0,0,0.35)]">
-      <div className="text-center">
-        <p className="text-xs font-medium uppercase tracking-[0.28em] text-stage-accent">
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-3">
+      <div className="shrink-0">
+        <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-stage-accent">
           Reactive Live
         </p>
-        <h2 className="mt-2 font-display text-3xl font-bold text-white md:text-4xl">
+        <h2 className="mt-0.5 font-display text-xl font-bold text-white">
           {active?.label ?? '반응 프리셋'}
         </h2>
-        <p className="mt-2 text-sm text-stage-mute">
+        <p className="mt-0.5 text-[11px] text-stage-mute">
           {audioFileName
-            ? '게이트가 켜진 실시간 FFT 반응'
-            : 'Setup에서 음원을 불러오면 마이크/파일 FFT가 연결됩니다'}
+            ? '게이트 ON · 실시간 FFT'
+            : 'Setup에서 음원을 불러오면 FFT가 연결됩니다'}
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid min-h-0 flex-1 grid-cols-3 gap-2">
         <BandMeter label="LOW" value={fftBands.low} />
         <BandMeter label="MID" value={fftBands.mid} />
         <BandMeter label="HIGH" value={fftBands.high} />
       </div>
 
-      <div className="mx-auto h-3 w-full max-w-xl overflow-hidden rounded-full bg-black/50">
+      <div className="h-2 shrink-0 overflow-hidden rounded-sm bg-black/50">
         <div
-          className="h-full rounded-full bg-stage-accent transition-[width] duration-75"
+          className="h-full bg-stage-accent transition-[width] duration-75"
           style={{ width: `${Math.min(100, reactiveLevel * 100)}%` }}
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid shrink-0 grid-cols-2 gap-1.5 md:grid-cols-4">
         {presets.map((p) => (
-          <button
+          <ConsoleLitButton
             key={p.id}
-            type="button"
+            lit={p.id === reactivePresetId}
+            tone="accent"
             onClick={() => setReactivePreset(p.id)}
-            className={[
-              'rounded-lg border px-3 py-4 text-left transition',
-              p.id === reactivePresetId
-                ? 'border-stage-accent bg-stage-accent/20'
-                : 'border-stage-line bg-black/30 hover:border-stage-mute',
-            ].join(' ')}
+            className="px-2 py-2.5 text-left text-sm"
           >
-            <div className="font-semibold text-white">{p.label}</div>
-            <div className="mt-2 text-[10px] uppercase tracking-wider text-stage-mute">
+            <div className="truncate font-semibold">{p.label}</div>
+            <div className="mt-0.5 text-[9px] uppercase tracking-wider opacity-70">
               Gate on
             </div>
-          </button>
+          </ConsoleLitButton>
         ))}
       </div>
 
-      <div className="flex justify-center">
-        <button
-          type="button"
+      <div className="shrink-0">
+        <ConsoleLitButton
+          lit={playing}
+          tone="accent"
           onClick={() => setPlaying(!playing)}
-          className="min-w-[12rem] rounded-md border border-stage-accent bg-stage-accent/20 px-8 py-3 text-base font-semibold text-stage-accent hover:bg-stage-accent hover:text-black"
+          className="min-w-[10rem] px-6 py-3 text-sm"
         >
           {playing ? '반응 일시정지' : '반응 시작'}
-        </button>
+        </ConsoleLitButton>
       </div>
     </div>
   );
@@ -78,15 +76,18 @@ export default function ReactiveMode() {
 
 function BandMeter({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border border-stage-line bg-black/30 px-3 py-4 text-center">
-      <div className="text-[11px] uppercase tracking-[0.2em] text-stage-mute">
+    <div className="flex min-h-0 flex-col items-center rounded-sm border border-stage-line bg-black/30 px-2 py-2">
+      <div className="text-[10px] uppercase tracking-[0.2em] text-stage-mute">
         {label}
       </div>
-      <div className="mt-3 mx-auto flex h-28 w-8 items-end overflow-hidden rounded bg-black/50">
+      <div className="mt-2 flex min-h-0 w-7 flex-1 items-end overflow-hidden rounded-sm bg-black/50">
         <div
           className="w-full bg-gradient-to-t from-stage-accent/80 to-stage-accent"
           style={{ height: `${Math.min(100, value * 100)}%` }}
         />
+      </div>
+      <div className="mt-1 font-mono text-[10px] text-stage-mute tabular-nums">
+        {Math.round(value * 100)}
       </div>
     </div>
   );

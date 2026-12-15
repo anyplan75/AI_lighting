@@ -18,7 +18,7 @@ export default function ArtNetProfilePanel() {
   };
 
   return (
-    <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-5">
+    <section className="rounded-sm border border-stage-line bg-stage-panel/70 p-5">
       <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
         Art-Net 프로파일
       </h2>

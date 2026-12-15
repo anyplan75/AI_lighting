@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
-import ModeTabs from '../components/ModeTabs';
-import StatusBadges from '../components/StatusBadges';
-import SafetyControls from '../components/SafetyControls';
+import { useEffect, useMemo, useState } from 'react';
 import ModeControl from '../components/ModeControl';
 import OverrideDock from '../components/OverrideDock';
+import LiveStatusBar from '../components/console/LiveStatusBar';
+import LiveStageColumn from '../components/console/LiveStageColumn';
+import LiveFaderColumn from '../components/console/LiveFaderColumn';
 import { useLightingStore } from '../engine/store';
+import { getActiveArtNetProfile } from '../patch/storeFields';
+import { normalizeProfile } from '../patch/jsonIo';
 import { useSharedSync } from '../hooks/useSharedSync';
 import { useAudioEngine } from '../hooks/useAudioEngine';
 import { useArtNetOutput } from '../hooks/useArtNetOutput';
@@ -13,6 +15,7 @@ import { useCompanionBridge } from '../hooks/useCompanionBridge';
 import { useCompanionShortcuts } from '../hooks/useCompanionShortcuts';
 import { useFailoverWatch } from '../hooks/useFailoverWatch';
 
+/** Live 콘솔 — 1화면 고정, 세팅·채널 주소 비노출 */
 export default function LiveView() {
   useSharedSync();
   useAudioEngine();
@@ -40,8 +43,18 @@ export default function LiveView() {
     setOverride,
     masterDimmer,
     setMasterDimmer,
-    getOutput,
     crossfadeSec,
+    setCrossfadeSec,
+    responseSpeed,
+    setResponseSpeed,
+    crossfade,
+    reactiveLevel,
+    lastInputSummary,
+    artNetProfiles,
+    activeArtNetProfileId,
+    patchSets,
+    activePatchSetId,
+    getOutput,
   } = useLightingStore();
 
   const [channelCount, setChannelCount] = useState(0);
@@ -58,6 +71,44 @@ export default function LiveView() {
     masterDimmer,
   ]);
 
+  const profile = useMemo(() => {
+    return normalizeProfile(
+      getActiveArtNetProfile({
+        patchSets,
+        activePatchSetId,
+        artNetProfiles,
+        activeArtNetProfileId,
+        outputRouting,
+        abletonProfiles: [],
+        activeAbletonProfileId: '',
+        resolumeProfiles: [],
+        activeResolumeProfileId: '',
+        titanProfiles: [],
+        activeTitanProfileId: '',
+        ma2Profiles: [],
+        activeMa2ProfileId: '',
+        lastInputSummary: '',
+      }),
+    );
+  }, [
+    patchSets,
+    activePatchSetId,
+    artNetProfiles,
+    activeArtNetProfileId,
+    outputRouting,
+  ]);
+
+  const overrideLabel =
+    overridePads.find((p) => p.id === activeOverrideId)?.label ?? null;
+
+  const lookHint = blackout
+    ? '전부 암전'
+    : safeLook
+      ? '안전 룩 고정'
+      : hold
+        ? '출력 홀드'
+        : '모드 엔진';
+
   const openSetup = () => {
     if (window.aiLighting?.openSetupWindow) {
       void window.aiLighting.openSetupWindow();
@@ -70,58 +121,61 @@ export default function LiveView() {
   };
 
   return (
-    <div className="flex h-full min-h-screen flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-stage-line/80 px-6 py-4">
-        <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-white">
-            AI Lighting
-          </h1>
-          <p className="text-xs text-stage-mute">
-            Live View · Crossfade {crossfadeSec.toFixed(1)}s · 세팅 수치 비노출
-          </p>
-        </div>
-        <StatusBadges
-          bpm={bpm}
-          syncSource={syncSource}
-          outputProfile={`${outputProfile} · ${outputRouting.mode}`}
-        />
-        <button
-          type="button"
-          onClick={openSetup}
-          className="rounded-md border border-stage-line bg-stage-panel px-3 py-2 text-xs font-medium text-stage-mute transition hover:border-stage-mute hover:text-white"
-        >
-          Setup 창 열기
-        </button>
-      </header>
+    <div className="console-root flex h-screen max-h-screen flex-col overflow-hidden bg-stage-bg text-white">
+      <LiveStatusBar
+        activeMode={activeMode}
+        onMode={setMode}
+        bpm={bpm}
+        audioLevel={reactiveLevel}
+        channelCount={channelCount}
+        artNetNode={profile.name || outputProfile}
+        fps={profile.fps}
+        outputMode={`${outputRouting.mode}${
+          outputRouting.consoleTarget !== 'none'
+            ? `/${outputRouting.consoleTarget}`
+            : ''
+        }`}
+        externalSummary={lastInputSummary || syncSource}
+        safeLook={safeLook}
+        blackout={blackout}
+        hold={hold}
+        onSafeLook={toggleSafeLook}
+        onBlackout={toggleBlackout}
+        onHold={toggleHold}
+        onOpenSetup={openSetup}
+      />
 
-      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-        <ModeTabs active={activeMode} onChange={setMode} />
-        <SafetyControls
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,28%)_minmax(0,52%)_minmax(0,20%)] overflow-hidden">
+        <LiveStageColumn
+          activeMode={activeMode}
+          crossfadeSec={crossfadeSec}
+          crossfadeActive={!!crossfade}
           safeLook={safeLook}
           blackout={blackout}
           hold={hold}
-          onSafeLook={toggleSafeLook}
-          onBlackout={toggleBlackout}
-          onHold={toggleHold}
+          overrideLabel={overrideLabel}
+          lookHint={lookHint}
+        />
+
+        <main className="min-h-0 overflow-hidden p-2">
+          <ModeControl mode={activeMode} />
+        </main>
+
+        <LiveFaderColumn
+          masterDimmer={masterDimmer}
+          crossfadeSec={crossfadeSec}
+          responseSpeed={responseSpeed}
+          onMaster={setMasterDimmer}
+          onCrossfade={setCrossfadeSec}
+          onResponse={setResponseSpeed}
         />
       </div>
 
-      <main className="flex flex-1 flex-col px-6 pb-4">
-        <ModeControl mode={activeMode} />
-        <p className="mt-2 text-center text-[11px] text-stage-mute/70">
-          엔진 출력 채널 {channelCount}개 · 우선순위 Blackout→Safe→Hold→Override→Mode
-        </p>
-      </main>
-
-      <footer className="px-6 pb-6">
-        <OverrideDock
-          pads={overridePads}
-          activeId={activeOverrideId}
-          masterDimmer={masterDimmer}
-          onPad={setOverride}
-          onMaster={setMasterDimmer}
-        />
-      </footer>
+      <OverrideDock
+        pads={overridePads}
+        activeId={activeOverrideId}
+        onPad={setOverride}
+      />
     </div>
   );
 }

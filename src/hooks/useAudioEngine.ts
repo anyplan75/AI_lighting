@@ -1,7 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { AudioPlaybackEngine, mimeFromFileName } from '../audio/playback';
 import { findPreset } from '../audio/presets';
+import type { ReactivePreset } from '../audio/types';
 import { useSessionStore } from '../engine/sessionStore';
+
+/** Live 반응속도 페이더 → attack/release 배율 (0=느림×2, 1=빠름×0.25) */
+function applyResponseSpeed(
+  preset: ReactivePreset,
+  speed: number,
+): ReactivePreset {
+  const s = Math.min(1, Math.max(0, speed));
+  const mul = 2 - s * 1.75;
+  return {
+    ...preset,
+    attackSec: Math.max(0.005, preset.attackSec * mul),
+    releaseSec: Math.max(0.01, preset.releaseSec * mul),
+  };
+}
 
 /**
  * Live 창 오디오 엔진 — 재생 헤드·루프·FFT를 세션 스토어에 연결.
@@ -18,6 +33,7 @@ export function useAudioEngine() {
   const activeMode = useSessionStore((s) => s.activeMode);
   const reactivePresetId = useSessionStore((s) => s.reactivePresetId);
   const reactivePresets = useSessionStore((s) => s.reactivePresets);
+  const responseSpeed = useSessionStore((s) => s.responseSpeed);
   const audioStorageKey = useSessionStore((s) => s.audioStorageKey);
   const audioFileName = useSessionStore((s) => s.audioFileName);
   const setPlayhead = useSessionStore((s) => s.setPlayhead);
@@ -61,7 +77,8 @@ export function useAudioEngine() {
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    const preset = findPreset(reactivePresets, reactivePresetId);
+    const base = findPreset(reactivePresets, reactivePresetId);
+    const preset = applyResponseSpeed(base, responseSpeed);
     engine.startClock(
       (info) => {
         tickCrossfade();
@@ -92,6 +109,7 @@ export function useAudioEngine() {
     activeMode,
     reactivePresetId,
     reactivePresets,
+    responseSpeed,
     setPlayhead,
     setFftBands,
     tickCrossfade,
@@ -103,11 +121,12 @@ export function useAudioEngine() {
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
+    const base = findPreset(reactivePresets, reactivePresetId);
     engine.setFftOptions({
       fft: activeMode === 'reactive',
-      preset: findPreset(reactivePresets, reactivePresetId),
+      preset: applyResponseSpeed(base, responseSpeed),
     });
-  }, [activeMode, reactivePresetId, reactivePresets]);
+  }, [activeMode, reactivePresetId, reactivePresets, responseSpeed]);
 
   useEffect(() => {
     const engine = engineRef.current;

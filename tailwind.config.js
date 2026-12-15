@@ -5,9 +5,9 @@ export default {
     extend: {
       colors: {
         stage: {
-          bg: '#0b0f14',
-          panel: '#121821',
-          line: '#1e2a38',
+          bg: '#0a0c0f',
+          panel: '#14181e',
+          line: '#2a313c',
           accent: '#e8a317',
           danger: '#e11d48',
           safe: '#22c55e',

@@ -3,11 +3,16 @@ import { useLightingStore } from '../../engine/store';
 import { getActivePatchSet } from '../../patch/storeFields';
 import { buildFixturePreviews } from '../../patch/universe';
 
+interface Props {
+  /** Live 임베드용 — 헤더 없이 영역 채움 */
+  compact?: boolean;
+}
+
 /**
- * Setup / 외부모니터용 2D 무대 프리뷰.
+ * Setup / Live용 2D 무대 프리뷰.
  * 픽스처 위치·이름 + 출력 색/밝기/스트로브/빔을 실시간으로 그린다.
  */
-export default function StagePreviewCanvas() {
+export default function StagePreviewCanvas({ compact }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const getOutput = useLightingStore((s) => s.getOutput);
   const patchSets = useLightingStore((s) => s.patchSets);
@@ -50,18 +55,20 @@ export default function StagePreviewCanvas() {
       ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
       ctx.fillRect(w * 0.15, h * 0.55, w * 0.7, h * 0.28);
 
-      // 무대 크기 라벨
-      ctx.font = '11px "IBM Plex Sans", sans-serif';
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
-      ctx.textAlign = 'left';
-      ctx.fillText(
-        `${stageForm.widthM}×${stageForm.depthM}m · truss ${stageForm.trussHeightM}m`,
-        20,
-        28,
-      );
+      // 무대 크기 라벨 (Setup만)
+      if (!compact) {
+        ctx.font = '11px "IBM Plex Sans", sans-serif';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+        ctx.textAlign = 'left';
+        ctx.fillText(
+          `${stageForm.widthM}×${stageForm.depthM}m · truss ${stageForm.trussHeightM}m`,
+          20,
+          28,
+        );
+      }
 
-      // 부족 권장 위치(점선 링) — 적용 전 미리보기
-      if (placement) {
+      // 부족 권장 위치(점선 링) — Setup 미리보기
+      if (placement && !compact) {
         for (const p of placement.placements.filter((x) => !x.fromInventory)) {
           const x = p.x * w;
           const y = p.y * h;
@@ -143,11 +150,13 @@ export default function StagePreviewCanvas() {
         ctx.strokeStyle = 'rgba(255,255,255,0.35)';
         ctx.stroke();
 
-        // 이름
-        ctx.font = '11px "IBM Plex Sans", sans-serif';
-        ctx.fillStyle = 'rgba(226,232,240,0.9)';
-        ctx.textAlign = 'center';
-        ctx.fillText(fx.name, x, y + 26);
+        // 이름 (Setup만 — Live는 채널/주소 노출 최소화)
+        if (!compact) {
+          ctx.font = '11px "IBM Plex Sans", sans-serif';
+          ctx.fillStyle = 'rgba(226,232,240,0.9)';
+          ctx.textAlign = 'center';
+          ctx.fillText(fx.name, x, y + 26);
+        }
       }
 
       rafRef.current = requestAnimationFrame(draw);
@@ -164,10 +173,19 @@ export default function StagePreviewCanvas() {
     activeMode,
     stageForm,
     placement,
+    compact,
   ]);
 
+  if (compact) {
+    return (
+      <div className="flex h-full min-h-0 flex-col bg-black/40">
+        <canvas ref={canvasRef} className="h-full w-full" />
+      </div>
+    );
+  }
+
   return (
-    <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-4 lg:col-span-2">
+    <section className="rounded-sm border border-stage-line bg-stage-panel/70 p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
           무대 프리뷰 (2D)
@@ -178,7 +196,7 @@ export default function StagePreviewCanvas() {
       </div>
       <canvas
         ref={canvasRef}
-        className="h-[320px] w-full rounded-lg border border-stage-line/60 bg-black/40"
+        className="h-[280px] w-full rounded-sm border border-stage-line/60 bg-black/40"
       />
     </section>
   );

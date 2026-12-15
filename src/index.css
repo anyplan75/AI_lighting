@@ -4,9 +4,9 @@
 
 :root {
   color-scheme: dark;
-  --stage-bg: #0b0f14;
-  --stage-panel: #121821;
-  --stage-line: #1e2a38;
+  --stage-bg: #0a0c0f;
+  --stage-panel: #14181e;
+  --stage-line: #2a313c;
   --stage-accent: #e8a317;
   --stage-danger: #e11d48;
   --stage-safe: #22c55e;
@@ -17,20 +17,64 @@ body,
 #root {
   height: 100%;
   margin: 0;
-  background:
-    radial-gradient(1200px 600px at 70% -10%, #1a2740 0%, transparent 55%),
-    radial-gradient(900px 500px at 10% 100%, #142018 0%, transparent 50%),
-    var(--stage-bg);
+  overflow: hidden;
+  background: var(--stage-bg);
   font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 button {
   font: inherit;
 }
 
+/* Live/Setup 콘솔 공통 */
+.console-root {
+  background:
+    linear-gradient(180deg, #10141a 0%, #0a0c0f 40%, #080a0d 100%);
+}
+
+.console-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 세로 페이더 — range를 90도 회전 */
+.console-v-fader {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 110px;
+  height: 8px;
+  transform: rotate(-90deg);
+  transform-origin: center center;
+  background: #1a1f27;
+  border: 1px solid var(--stage-line);
+  border-radius: 1px;
+  cursor: pointer;
+  accent-color: var(--stage-accent);
+}
+
+.console-v-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 18px;
+  background: var(--stage-accent);
+  border: 1px solid #0a0c0f;
+  border-radius: 1px;
+  cursor: pointer;
+}
+
+.console-v-fader::-moz-range-thumb {
+  width: 14px;
+  height: 18px;
+  background: var(--stage-accent);
+  border: 1px solid #0a0c0f;
+  border-radius: 1px;
+  cursor: pointer;
+}
+
 @layer components {
   .live-badge {
-    @apply inline-flex items-center gap-2 rounded border border-stage-line bg-stage-panel/80 px-3 py-1 text-xs font-medium tracking-wide text-stage-mute;
+    @apply inline-flex items-center gap-2 rounded-sm border border-stage-line bg-stage-panel/80 px-3 py-1 text-xs font-medium tracking-wide text-stage-mute tabular-nums;
   }
   .live-badge strong {
     @apply font-mono text-white;
