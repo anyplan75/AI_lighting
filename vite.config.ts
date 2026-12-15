@@ -22,6 +22,7 @@ export default defineConfig({
                 'node:url',
                 'node:dgram',
                 'node:net',
+                'node:crypto',
               ],
             },
           },

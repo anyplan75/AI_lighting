@@ -26,6 +26,16 @@ export interface SharedSyncState {
   outputProfile: string;
   activeMode: 'timeline' | 'section' | 'reactive';
   masterDimmer: number;
+  /** Stage 5 — Companion/페일오버 동기화 */
+  blackout: boolean;
+  safeLook: boolean;
+  hold: boolean;
+  activeOverrideId: string | null;
+  failoverActive: boolean;
+  failoverReason: string | null;
+  failoverAction: 'hold' | 'safeLook' | null;
+  companionSeq: number;
+  companionCommand: Record<string, unknown> | null;
   analysis: unknown | null;
   cueTimeline: unknown | null;
   playheadSec: number;
@@ -110,6 +120,15 @@ function createDefaultSharedState(): SharedSyncState {
     outputProfile: 'Art-Net Main',
     activeMode: 'timeline',
     masterDimmer: 1,
+    blackout: false,
+    safeLook: false,
+    hold: false,
+    activeOverrideId: null,
+    failoverActive: false,
+    failoverReason: null,
+    failoverAction: null,
+    companionSeq: 0,
+    companionCommand: null,
     analysis: null,
     cueTimeline: null,
     playheadSec: 0,

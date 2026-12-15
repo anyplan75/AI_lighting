@@ -15,11 +15,16 @@ import InventoryPanel from './setup/InventoryPanel';
 import StageFormPanel from './setup/StageFormPanel';
 import LlmSettingsPanel from './setup/LlmSettingsPanel';
 import AiPlacementPanel from './setup/AiPlacementPanel';
+import DmxMonitorPanel from './setup/DmxMonitorPanel';
+import { useCompanionBridge } from '../hooks/useCompanionBridge';
+import { useFailoverWatch } from '../hooks/useFailoverWatch';
 
 export default function SetupView() {
   useSharedSync();
   useArtNetOutput();
   useExternalInputs();
+  useCompanionBridge();
+  useFailoverWatch();
 
   const bpm = useLightingStore((s) => s.bpm);
   const setBpm = useLightingStore((s) => s.setBpm);
@@ -77,6 +82,7 @@ export default function SetupView() {
         <AiPlacementPanel />
         <PatchPanel />
         <ArtNetProfilePanel />
+        <DmxMonitorPanel />
         <IoRoutingPanel />
         <AudioLoaderPanel />
         <PresetTuningPanel />
