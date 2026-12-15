@@ -110,7 +110,14 @@ export type AiLightingApi = {
     forceRules?: boolean;
     timeoutMs?: number;
   }) => Promise<unknown>;
-  getCompanionToken: () => Promise<{ token: string; port: number }>;
+  getCompanionToken: () => Promise<{
+    token: string;
+    port: number;
+    bindHost?: string;
+    remotePath?: string;
+    lanUrls?: string[];
+    localUrl?: string;
+  }>;
 };
 
 const api: AiLightingApi = {

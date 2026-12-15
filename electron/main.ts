@@ -4,6 +4,7 @@
  */
 import { app, BrowserWindow, ipcMain } from 'electron';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createArtNetSender, type ArtNetProfileConfig } from './artnet';
@@ -201,9 +202,14 @@ app.whenReady().then(async () => {
   // OSC 기본 127.0.0.1. LAN이 필요하면 OSC_BIND=0.0.0.0
   const oscBind = process.env.OSC_BIND?.trim() || '127.0.0.1';
   await osc.start(Number(process.env.OSC_LISTEN_PORT || 9000), oscBind);
-  await companion.start(Number(process.env.COMPANION_PORT || 3920));
+  // Companion 기본 LAN(0.0.0.0). 로컬만이면 COMPANION_BIND=127.0.0.1
+  const companionBind = process.env.COMPANION_BIND?.trim() || '0.0.0.0';
+  await companion.start(
+    Number(process.env.COMPANION_PORT || 3920),
+    companionBind,
+  );
   log.info(
-    `[보안] Companion 토큰 준비됨 (userData/.../secrets/companion-token). OSC bind=${oscBind}`,
+    `[보안] Companion 토큰 준비됨 (userData/.../secrets/companion-token). bind=${companionBind}:${companion.port} remote=/remote/ OSC bind=${oscBind}`,
   );
 
   // Companion OSC 주소 (/ailighting/*) — ioHub·Ableton/Resolume와 공존
@@ -229,11 +235,27 @@ app.whenReady().then(async () => {
     outputMode: ioHub.getOutputMode(),
   }));
 
-  /** Companion 로컬 토큰 — Setup UI·로컬 도구용. 원격 노출 금지 */
-  ipcMain.handle('companion:get-token', async () => ({
-    token: companionToken,
-    port: companion.port,
-  }));
+  /** Companion 토큰·LAN 원격 URL — Setup UI용. 토큰을 로그/원격 채널에 넣지 말 것 */
+  ipcMain.handle('companion:get-token', async () => {
+    const port = companion.port;
+    const lanUrls: string[] = [];
+    for (const list of Object.values(os.networkInterfaces())) {
+      if (!list) continue;
+      for (const info of list) {
+        const family = String(info.family);
+        if (info.internal || (family !== 'IPv4' && family !== '4')) continue;
+        lanUrls.push(`http://${info.address}:${port}/remote/`);
+      }
+    }
+    return {
+      token: companionToken,
+      port,
+      bindHost: companion.bindHost,
+      remotePath: '/remote/',
+      lanUrls,
+      localUrl: `http://127.0.0.1:${port}/remote/`,
+    };
+  });
 
   ipcMain.handle('artnet:last-frame', async () => artnet.getLastFrame());
 

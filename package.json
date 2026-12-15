@@ -1,6 +1,6 @@
 {
   "name": "ai-lighting",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Art-Net 우선 조명 자동화 및 라이브 제어",
   "author": "anyplan",
@@ -17,7 +17,9 @@
     "electron:dev": "vite",
     "scan:leak": "node scripts/scan-leak.mjs",
     "pack": "npm run build && electron-builder --dir",
-    "dist": "npm run build && electron-builder"
+    "dist": "npm run build && electron-builder",
+    "dist:mac": "npm run build && electron-builder --mac dmg dir",
+    "dist:win": "npm run build && electron-builder --win nsis dir"
   },
   "dependencies": {
     "react": "^19.0.0",
@@ -46,22 +48,26 @@
     "productName": "AI Lighting",
     "copyright": "Copyright © 2026 anyplan",
     "directories": {
-      "output": "EXE/mac"
+      "output": "EXE"
     },
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
+      "electron/remote-ui/**/*",
       "package.json",
       "NOTICE",
       "LICENSE"
     ],
     "asar": true,
     "asarUnpack": [],
+    "artifactName": "AILighting-${os}-${version}.${ext}",
     "mac": {
       "target": [
+        "dmg",
         "dir"
       ],
-      "category": "public.app-category.productivity"
+      "category": "public.app-category.productivity",
+      "artifactName": "AILighting-mac-${version}.${ext}"
     },
     "linux": {
       "target": [
@@ -70,8 +76,10 @@
     },
     "win": {
       "target": [
+        "nsis",
         "dir"
-      ]
+      ],
+      "artifactName": "AILighting-win-${version}.${ext}"
     }
   }
 }

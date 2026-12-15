@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0b0f14" />
+    <title>AI Lighting · Remote</title>
+    <link rel="stylesheet" href="./remote.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="top">
+        <div>
+          <p class="eyebrow">AI Lighting</p>
+          <h1>Remote</h1>
+        </div>
+        <div id="conn" class="conn offline">연결 안 됨</div>
+      </header>
+
+      <section id="auth" class="card auth">
+        <label for="token">Companion 토큰</label>
+        <div class="row">
+          <input
+            id="token"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Setup → Companion 인증에서 복사"
+          />
+          <button type="button" id="connect" class="btn primary">연결</button>
+        </div>
+        <p class="hint">
+          데스크톱과 같은 Wi‑Fi에서 접속 · Bearer / X-Companion-Token
+        </p>
+      </section>
+
+      <section class="card tally" id="tally-card" hidden>
+        <div class="tally-grid">
+          <div><span>모드</span><strong id="t-mode">—</strong></div>
+          <div><span>BPM</span><strong id="t-bpm">—</strong></div>
+          <div><span>디머</span><strong id="t-dim">—</strong></div>
+          <div><span>Art-Net</span><strong id="t-art">—</strong></div>
+        </div>
+        <p id="t-flags" class="flags"></p>
+      </section>
+
+      <section class="card" id="controls" hidden>
+        <h2>모드</h2>
+        <div class="grid-3">
+          <button type="button" class="btn mode" data-mode="1">1 · Timeline</button>
+          <button type="button" class="btn mode" data-mode="2">2 · Section</button>
+          <button type="button" class="btn mode" data-mode="3">3 · Reactive</button>
+        </div>
+
+        <h2>안전</h2>
+        <div class="grid-3">
+          <button type="button" class="btn danger" data-op="toggleBlackout">Blackout</button>
+          <button type="button" class="btn warn" data-op="toggleSafeLook">Safe Look</button>
+          <button type="button" class="btn" data-op="toggleHold">Hold</button>
+        </div>
+
+        <h2>마스터 디머</h2>
+        <div class="dim-row">
+          <input id="dimmer" type="range" min="0" max="100" value="100" />
+          <span id="dim-label">100%</span>
+        </div>
+
+        <h2>섹션 · LOOP / JUMP</h2>
+        <div id="sections" class="grid-2"></div>
+        <div class="row gap">
+          <button type="button" class="btn" id="tap">Tap Tempo</button>
+          <button type="button" class="btn" id="loop-toggle">LOOP</button>
+        </div>
+
+        <h2>반응 프리셋</h2>
+        <div id="presets" class="grid-2"></div>
+
+        <h2>오버라이드</h2>
+        <div id="pads" class="grid-4"></div>
+      </section>
+    </div>
+    <script src="./remote.js"></script>
+  </body>
+</html>

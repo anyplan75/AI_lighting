@@ -119,7 +119,14 @@ declare global {
         forceRules?: boolean;
         timeoutMs?: number;
       }) => Promise<import('./inventory/types').PlacementRecommendation>;
-      getCompanionToken?: () => Promise<{ token: string; port: number }>;
+      getCompanionToken?: () => Promise<{
+        token: string;
+        port: number;
+        bindHost?: string;
+        remotePath?: string;
+        lanUrls?: string[];
+        localUrl?: string;
+      }>;
     };
   }
 }

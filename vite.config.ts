@@ -17,6 +17,7 @@ const electronBuild = {
       'node:http',
       'node:path',
       'node:url',
+      'node:os',
       'node:dgram',
       'node:net',
       'node:crypto',
