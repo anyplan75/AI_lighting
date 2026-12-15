@@ -3,7 +3,7 @@ import {
   DEFAULT_INVENTORY,
   DEFAULT_LLM_SETTINGS,
   DEFAULT_STAGE_FORM,
-} from '../inventory/defaults';
+} from '../../src/inventory/defaults';
 import { recommendPlacement } from './recommend';
 
 describe('recommendPlacement', () => {

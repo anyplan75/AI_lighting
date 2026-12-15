@@ -1,0 +1,25 @@
+AI Lighting — Third-party notices
+=================================
+
+This product includes software developed by third parties.
+Licenses below are summarized from the installed dependency tree
+(package-lock.json). No GPL / LGPL / AGPL / SSPL copyleft packages
+were detected at the time of this NOTICE.
+
+Direct runtime / build dependencies (permissive):
+  - react, react-dom — MIT
+  - react-router-dom — MIT
+  - zustand — MIT
+  - electron — MIT
+  - vite, @vitejs/plugin-react — MIT
+  - vite-plugin-electron, vite-plugin-electron-renderer — MIT
+  - typescript — Apache-2.0
+  - vitest — MIT
+  - tailwindcss, postcss, autoprefixer — MIT
+
+Electron redistributes Chromium and Node.js components under their
+respective licenses. See Electron documentation for the full NOTICE
+bundle when shipping packaged applications.
+
+For a machine-readable inventory, run:
+  npx license-checker --production --summary

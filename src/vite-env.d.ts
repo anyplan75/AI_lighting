@@ -110,7 +110,16 @@ declare global {
       savePlacementJson?: (json: string) => Promise<{ path: string }>;
       loadPlacementJson?: () => Promise<string | null>;
       saveLlmApiKey?: (key: string) => Promise<{ hasApiKey: boolean }>;
-      loadLlmApiKey?: () => Promise<string | null>;
+      clearLlmApiKey?: () => Promise<{ hasApiKey: boolean }>;
+      hasLlmApiKey?: () => Promise<{ hasApiKey: boolean }>;
+      recommendPlacement?: (payload: {
+        inventory: unknown;
+        stage: unknown;
+        settings: { provider: string; endpoint: string; model: string };
+        forceRules?: boolean;
+        timeoutMs?: number;
+      }) => Promise<import('./inventory/types').PlacementRecommendation>;
+      getCompanionToken?: () => Promise<{ token: string; port: number }>;
     };
   }
 }

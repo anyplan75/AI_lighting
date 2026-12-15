@@ -1,3 +1,7 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
 import { app, BrowserWindow, ipcMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +16,20 @@ import {
   patchSharedState,
   type SharedSyncPatch,
 } from './sharedStore';
+import { recommendPlacement } from './ai/recommend';
+import {
+  ensureSecretsDir,
+  hasLlmApiKey,
+  loadLlmApiKey,
+  loadOrCreateCompanionToken,
+  saveLlmApiKey,
+} from './secrets';
+import { log } from './logger';
+import type {
+  InventoryDb,
+  LlmSettings,
+  StageForm,
+} from '../src/inventory/types';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -71,6 +89,8 @@ function sendOscTally(tally: Record<string, unknown>) {
   }
 }
 
+let companionToken = '';
+
 const companion = createCompanionServer({
   getTallyExtras: () => ({
     artnetRunning: artnet.running,
@@ -81,6 +101,7 @@ const companion = createCompanionServer({
   }),
   dispatchCommand: (cmd) => broadcastCompanionCommand(cmd),
   onTally: sendOscTally,
+  getToken: () => companionToken,
 });
 
 function preloadPath(): string {
@@ -100,7 +121,7 @@ function dataDir(): string {
   fs.mkdirSync(path.join(dir, 'inventory'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'stage'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'ai'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'secrets'), { recursive: true });
+  ensureSecretsDir(dir);
   return dir;
 }
 
@@ -174,10 +195,16 @@ function createSetupWindow() {
 }
 
 app.whenReady().then(async () => {
-  dataDir();
+  const root = dataDir();
+  companionToken = loadOrCreateCompanionToken(root);
   await artnet.start();
-  await osc.start(Number(process.env.OSC_LISTEN_PORT || 9000));
+  // OSC 기본 127.0.0.1. LAN이 필요하면 OSC_BIND=0.0.0.0
+  const oscBind = process.env.OSC_BIND?.trim() || '127.0.0.1';
+  await osc.start(Number(process.env.OSC_LISTEN_PORT || 9000), oscBind);
   await companion.start(Number(process.env.COMPANION_PORT || 3920));
+  log.info(
+    `[보안] Companion 토큰 준비됨 (userData/.../secrets/companion-token). OSC bind=${oscBind}`,
+  );
 
   // Companion OSC 주소 (/ailighting/*) — ioHub·Ableton/Resolume와 공존
   osc.addMessageHandler((address, args) => {
@@ -200,6 +227,12 @@ app.whenReady().then(async () => {
     artnetStats: artnet.stats,
     artnetLastFrame: artnet.getLastFrame(),
     outputMode: ioHub.getOutputMode(),
+  }));
+
+  /** Companion 로컬 토큰 — Setup UI·로컬 도구용. 원격 노출 금지 */
+  ipcMain.handle('companion:get-token', async () => ({
+    token: companionToken,
+    port: companion.port,
   }));
 
   ipcMain.handle('artnet:last-frame', async () => artnet.getLastFrame());
@@ -389,26 +422,57 @@ app.whenReady().then(async () => {
     return fs.readFileSync(target, 'utf8');
   });
 
-  /** API 키는 userData/ai-lighting/secrets 에만. 코드·로그에 남기지 않음 */
+  /** API 키는 userData/ai-lighting/secrets 에만 (0o600). 평문 IPC 로드 금지 */
   ipcMain.handle('ai:save-api-key', async (_event, key: string) => {
-    const target = path.join(dataDir(), 'secrets', 'llm-api-key');
-    const trimmed = (key ?? '').trim();
-    if (!trimmed) {
-      if (fs.existsSync(target)) fs.unlinkSync(target);
-      return { hasApiKey: false };
-    }
-    fs.writeFileSync(target, trimmed, 'utf8');
-    return { hasApiKey: true };
+    const ok = saveLlmApiKey(dataDir(), key ?? '');
+    return { hasApiKey: ok };
   });
 
-  ipcMain.handle('ai:load-api-key', async () => {
-    const target = path.join(dataDir(), 'secrets', 'llm-api-key');
-    if (!fs.existsSync(target)) {
-      // 환경변수 폴백 (프로세스에만, 파일로 복사하지 않음)
-      return process.env.LLM_API_KEY?.trim() || null;
-    }
-    return fs.readFileSync(target, 'utf8').trim() || null;
+  ipcMain.handle('ai:clear-api-key', async () => {
+    saveLlmApiKey(dataDir(), '');
+    return { hasApiKey: false };
   });
+
+  ipcMain.handle('ai:has-api-key', async () => ({
+    hasApiKey: hasLlmApiKey(dataDir()),
+  }));
+
+  /**
+   * AI 배치 추천 — 프롬프트·규칙 폴백·외부 LLM 호출은 main만.
+   * 렌더러에는 결과 DTO만 반환 (키·프롬프트 미포함).
+   */
+  ipcMain.handle(
+    'ai:recommend-placement',
+    async (
+      _event,
+      payload: {
+        inventory: InventoryDb;
+        stage: StageForm;
+        settings: Pick<LlmSettings, 'provider' | 'endpoint' | 'model'>;
+        forceRules?: boolean;
+        timeoutMs?: number;
+      },
+    ) => {
+      const settings: LlmSettings = {
+        provider: payload.settings?.provider ?? 'none',
+        endpoint: payload.settings?.endpoint ?? '',
+        model: payload.settings?.model ?? '',
+        hasApiKey: hasLlmApiKey(dataDir()),
+      };
+      const apiKey =
+        settings.provider === 'openai-compatible'
+          ? loadLlmApiKey(dataDir())
+          : null;
+      return recommendPlacement({
+        inventory: payload.inventory,
+        stage: payload.stage,
+        settings,
+        apiKey,
+        forceRules: payload.forceRules,
+        timeoutMs: payload.timeoutMs,
+      });
+    },
+  );
 
   ipcMain.handle(
     'audio:save-buffer',

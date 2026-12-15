@@ -1,3 +1,7 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
 import {
   CHANNEL_MERGE,
   LAYER_PRIORITY,

@@ -1,3 +1,7 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
 import type { ChannelValue } from './types';
 
 export const DEFAULT_CROSSFADE_SEC = 0.5;

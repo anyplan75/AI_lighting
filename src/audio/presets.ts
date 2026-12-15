@@ -1,3 +1,7 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
 import type { ReactivePreset } from './types';
 
 /** 기본 반응 프리셋 — Threshold(게이트) 필수 */
