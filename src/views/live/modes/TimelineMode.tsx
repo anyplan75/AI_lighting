@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+import { useEffect, useRef, useState } from 'react';
+import { liveFrameBus } from '../../../audio/liveFrameBus';
 import { resolveActiveCues } from '../../../cues/timeline';
 import { useSessionStore } from '../../../engine/sessionStore';
 import ConsoleLitButton from '../../../components/console/ConsoleLitButton';
@@ -10,27 +16,55 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-/** 모드1 — 진행·현재/다음 큐·재생 (세팅 비노출, 밀도↑) */
+/** 모드1 — 진행·현재/다음 큐·재생. playhead는 버스→DOM (React 60Hz 커밋 없음) */
 export default function TimelineMode() {
   const analysis = useSessionStore((s) => s.analysis);
   const cueTimeline = useSessionStore((s) => s.cueTimeline);
-  const playheadSec = useSessionStore((s) => s.playheadSec);
   const playing = useSessionStore((s) => s.playing);
   const setPlaying = useSessionStore((s) => s.setPlaying);
   const setPlayhead = useSessionStore((s) => s.setPlayhead);
 
   const duration = analysis?.durationSec ?? 0;
-  const progress = duration > 0 ? playheadSec / duration : 0;
-  const { current, next } = resolveActiveCues(cueTimeline, playheadSec);
   const sectionMarks =
     analysis?.sections.map((s) =>
       duration > 0 ? s.startSec / duration : 0,
     ) ?? [];
 
+  const timeRef = useRef<HTMLDivElement>(null);
+  const progressFillRef = useRef<HTMLDivElement>(null);
+  const [cueSnap, setCueSnap] = useState(() =>
+    resolveActiveCues(cueTimeline, liveFrameBus.get().playheadSec),
+  );
+  const lastCueKey = useRef('');
+
+  useEffect(() => {
+    return liveFrameBus.subscribe((snap) => {
+      const t = snap.playheadSec;
+      const progress = duration > 0 ? t / duration : 0;
+      if (timeRef.current) {
+        timeRef.current.textContent = `${formatTime(t)} / ${formatTime(duration)}`;
+      }
+      if (progressFillRef.current) {
+        progressFillRef.current.style.width = `${Math.min(100, progress * 100)}%`;
+      }
+      const { current, next } = resolveActiveCues(cueTimeline, t);
+      const key = `${current?.id ?? ''}|${next?.id ?? ''}`;
+      if (key !== lastCueKey.current) {
+        lastCueKey.current = key;
+        setCueSnap({ current, next });
+      }
+    });
+  }, [cueTimeline, duration]);
+
   const jumpNext = () => {
+    const next = cueSnap.next;
     if (!next) return;
     setPlayhead(next.timeSec);
+    liveFrameBus.publish({ playheadSec: next.timeSec });
   };
+
+  const progress0 =
+    duration > 0 ? liveFrameBus.get().playheadSec / duration : 0;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-3">
@@ -43,28 +77,41 @@ export default function TimelineMode() {
             {analysis?.fileName ?? '음원을 Setup에서 불러오세요'}
           </h2>
         </div>
-        <div className="font-mono text-xs text-stage-mute tabular-nums">
-          {formatTime(playheadSec)} / {formatTime(duration)}
+        <div
+          ref={timeRef}
+          className="font-mono text-xs text-stage-mute tabular-nums"
+        >
+          {formatTime(liveFrameBus.get().playheadSec)} / {formatTime(duration)}
         </div>
       </div>
 
       <div className="shrink-0 space-y-1.5">
         <WaveformBar
           peaks={analysis?.waveform.peaks ?? []}
-          progress={progress}
+          durationSec={duration}
           markers={sectionMarks}
         />
         <div className="relative h-2.5 overflow-hidden rounded-sm bg-black/50">
           <div
-            className="absolute inset-y-0 left-0 bg-stage-accent transition-[width] duration-100"
-            style={{ width: `${Math.min(100, progress * 100)}%` }}
+            ref={progressFillRef}
+            className="absolute inset-y-0 left-0 bg-stage-accent"
+            style={{ width: `${Math.min(100, progress0 * 100)}%` }}
           />
         </div>
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-2 gap-2">
-        <CueCard title="현재 큐" cueLabel={current?.label} time={current?.timeSec} />
-        <CueCard title="Next Cue" cueLabel={next?.label} time={next?.timeSec} accent />
+        <CueCard
+          title="현재 큐"
+          cueLabel={cueSnap.current?.label}
+          time={cueSnap.current?.timeSec}
+        />
+        <CueCard
+          title="Next Cue"
+          cueLabel={cueSnap.next?.label}
+          time={cueSnap.next?.timeSec}
+          accent
+        />
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -79,7 +126,7 @@ export default function TimelineMode() {
         <ConsoleLitButton
           tone="neutral"
           onClick={jumpNext}
-          disabled={!next}
+          disabled={!cueSnap.next}
           className="min-w-[8rem] px-5 py-3 text-sm disabled:opacity-40"
         >
           Next Cue

@@ -1,10 +1,14 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+import { useEffect, useRef } from 'react';
+import { liveFrameBus } from '../../../audio/liveFrameBus';
 import { useSessionStore } from '../../../engine/sessionStore';
 import ConsoleLitButton from '../../../components/console/ConsoleLitButton';
 
-/** 모드3 — FFT + 프리셋 원터치 (Threshold 세부는 Setup) */
+/** 모드3 — FFT 미터는 버스→DOM. 프리셋/재생만 React. */
 export default function ReactiveMode() {
-  const fftBands = useSessionStore((s) => s.fftBands);
-  const reactiveLevel = useSessionStore((s) => s.reactiveLevel);
   const presets = useSessionStore((s) => s.reactivePresets);
   const reactivePresetId = useSessionStore((s) => s.reactivePresetId);
   const setReactivePreset = useSessionStore((s) => s.setReactivePreset);
@@ -13,6 +17,33 @@ export default function ReactiveMode() {
   const audioFileName = useSessionStore((s) => s.audioFileName);
 
   const active = presets.find((p) => p.id === reactivePresetId) ?? presets[0];
+  const lowFill = useRef<HTMLDivElement>(null);
+  const midFill = useRef<HTMLDivElement>(null);
+  const highFill = useRef<HTMLDivElement>(null);
+  const lowLabel = useRef<HTMLDivElement>(null);
+  const midLabel = useRef<HTMLDivElement>(null);
+  const highLabel = useRef<HTMLDivElement>(null);
+  const levelFill = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    return liveFrameBus.subscribe((snap) => {
+      const setBar = (
+        fill: HTMLDivElement | null,
+        label: HTMLDivElement | null,
+        v: number,
+      ) => {
+        const pct = Math.min(100, v * 100);
+        if (fill) fill.style.height = `${pct}%`;
+        if (label) label.textContent = String(Math.round(pct));
+      };
+      setBar(lowFill.current, lowLabel.current, snap.bands.low);
+      setBar(midFill.current, midLabel.current, snap.bands.mid);
+      setBar(highFill.current, highLabel.current, snap.bands.high);
+      if (levelFill.current) {
+        levelFill.current.style.width = `${Math.min(100, snap.level * 100)}%`;
+      }
+    });
+  }, []);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-3">
@@ -31,15 +62,28 @@ export default function ReactiveMode() {
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-3 gap-2">
-        <BandMeter label="LOW" value={fftBands.low} />
-        <BandMeter label="MID" value={fftBands.mid} />
-        <BandMeter label="HIGH" value={fftBands.high} />
+        <BandMeter
+          label="LOW"
+          fillRef={lowFill}
+          labelRef={lowLabel}
+        />
+        <BandMeter
+          label="MID"
+          fillRef={midFill}
+          labelRef={midLabel}
+        />
+        <BandMeter
+          label="HIGH"
+          fillRef={highFill}
+          labelRef={highLabel}
+        />
       </div>
 
       <div className="h-2 shrink-0 overflow-hidden rounded-sm bg-black/50">
         <div
-          className="h-full bg-stage-accent transition-[width] duration-75"
-          style={{ width: `${Math.min(100, reactiveLevel * 100)}%` }}
+          ref={levelFill}
+          className="h-full bg-stage-accent"
+          style={{ width: '0%' }}
         />
       </div>
 
@@ -74,7 +118,15 @@ export default function ReactiveMode() {
   );
 }
 
-function BandMeter({ label, value }: { label: string; value: number }) {
+function BandMeter({
+  label,
+  fillRef,
+  labelRef,
+}: {
+  label: string;
+  fillRef: React.RefObject<HTMLDivElement | null>;
+  labelRef: React.RefObject<HTMLDivElement | null>;
+}) {
   return (
     <div className="flex min-h-0 flex-col items-center rounded-sm border border-stage-line bg-black/30 px-2 py-2">
       <div className="text-[10px] uppercase tracking-[0.2em] text-stage-mute">
@@ -82,12 +134,16 @@ function BandMeter({ label, value }: { label: string; value: number }) {
       </div>
       <div className="mt-2 flex min-h-0 w-7 flex-1 items-end overflow-hidden rounded-sm bg-black/50">
         <div
+          ref={fillRef}
           className="w-full bg-gradient-to-t from-stage-accent/80 to-stage-accent"
-          style={{ height: `${Math.min(100, value * 100)}%` }}
+          style={{ height: '0%' }}
         />
       </div>
-      <div className="mt-1 font-mono text-[10px] text-stage-mute tabular-nums">
-        {Math.round(value * 100)}
+      <div
+        ref={labelRef}
+        className="mt-1 font-mono text-[10px] text-stage-mute tabular-nums"
+      >
+        0
       </div>
     </div>
   );

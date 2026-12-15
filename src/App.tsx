@@ -1,13 +1,32 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useArtNetOutput } from './hooks/useArtNetOutput';
 import LiveView from './views/LiveView';
 import SetupView from './views/SetupView';
 
+/** Art-Net 송출은 앱 최상위 1회 · Live 라우트에서만 활성 */
+function ArtNetOutputHost() {
+  const location = useLocation();
+  const isLive =
+    location.pathname === '/' ||
+    location.pathname === '' ||
+    location.pathname === '/index.html';
+  useArtNetOutput({ active: isLive });
+  return null;
+}
+
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<LiveView />} />
-      <Route path="/setup" element={<SetupView />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <ArtNetOutputHost />
+      <Routes>
+        <Route path="/" element={<LiveView />} />
+        <Route path="/setup" element={<SetupView />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   );
 }

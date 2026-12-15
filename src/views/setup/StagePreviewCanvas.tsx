@@ -1,3 +1,7 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
 import { useEffect, useRef } from 'react';
 import { useLightingStore } from '../../engine/store';
 import { getActivePatchSet } from '../../patch/storeFields';
@@ -6,13 +10,21 @@ import { buildFixturePreviews } from '../../patch/universe';
 interface Props {
   /** Live 임베드용 — 헤더 없이 영역 채움 */
   compact?: boolean;
+  /**
+   * false면 rAF·getOutput 중단 (Setup 카테고리 비활성·창 숨김 등).
+   * 기본 true. document.hidden이면 자동으로 멈춘다.
+   */
+  active?: boolean;
 }
 
 /**
  * Setup / Live용 2D 무대 프리뷰.
  * 픽스처 위치·이름 + 출력 색/밝기/스트로브/빔을 실시간으로 그린다.
  */
-export default function StagePreviewCanvas({ compact }: Props) {
+export default function StagePreviewCanvas({
+  compact,
+  active = true,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const getOutput = useLightingStore((s) => s.getOutput);
   const patchSets = useLightingStore((s) => s.patchSets);
@@ -24,6 +36,8 @@ export default function StagePreviewCanvas({ compact }: Props) {
   const placement = useLightingStore((s) => s.placementRecommendation);
   const rafRef = useRef(0);
   const strobePhase = useRef(0);
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -32,6 +46,16 @@ export default function StagePreviewCanvas({ compact }: Props) {
     if (!ctx) return;
 
     const draw = (now: number) => {
+      // active=false → 루프 완전 중단. document.hidden → getOutput만 건너뛰고 대기
+      if (!activeRef.current) {
+        rafRef.current = 0;
+        return;
+      }
+      if (document.hidden) {
+        rafRef.current = requestAnimationFrame(draw);
+        return;
+      }
+
       const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
@@ -41,21 +65,18 @@ export default function StagePreviewCanvas({ compact }: Props) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
-      // 무대 바닥
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, '#121820');
       grad.addColorStop(1, '#0a0d12');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // 무대 프레임
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
       ctx.lineWidth = 1;
       ctx.strokeRect(12, 12, w - 24, h - 24);
       ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
       ctx.fillRect(w * 0.15, h * 0.55, w * 0.7, h * 0.28);
 
-      // 무대 크기 라벨 (Setup만)
       if (!compact) {
         ctx.font = '11px "IBM Plex Sans", sans-serif';
         ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
@@ -67,7 +88,6 @@ export default function StagePreviewCanvas({ compact }: Props) {
         );
       }
 
-      // 부족 권장 위치(점선 링) — Setup 미리보기
       if (placement && !compact) {
         for (const p of placement.placements.filter((x) => !x.fromInventory)) {
           const x = p.x * w;
@@ -120,7 +140,6 @@ export default function StagePreviewCanvas({ compact }: Props) {
         const g = Math.round(fx.g * bright);
         const b = Math.round(fx.b * bright);
 
-        // 빔
         const angle = ((fx.beamAngleDeg - 90) * Math.PI) / 180;
         const beamLen = 40 + (fx.tilt / 255) * 70;
         const tipX = x + Math.cos(angle) * beamLen;
@@ -142,7 +161,6 @@ export default function StagePreviewCanvas({ compact }: Props) {
         ctx.fillStyle = beam;
         ctx.fill();
 
-        // 본체
         ctx.beginPath();
         ctx.arc(x, y, 10 + bright * 6, 0, Math.PI * 2);
         ctx.fillStyle = `rgb(${r},${g},${b})`;
@@ -150,7 +168,6 @@ export default function StagePreviewCanvas({ compact }: Props) {
         ctx.strokeStyle = 'rgba(255,255,255,0.35)';
         ctx.stroke();
 
-        // 이름 (Setup만 — Live는 채널/주소 노출 최소화)
         if (!compact) {
           ctx.font = '11px "IBM Plex Sans", sans-serif';
           ctx.fillStyle = 'rgba(226,232,240,0.9)';
@@ -162,9 +179,15 @@ export default function StagePreviewCanvas({ compact }: Props) {
       rafRef.current = requestAnimationFrame(draw);
     };
 
-    rafRef.current = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(rafRef.current);
+    if (active) {
+      rafRef.current = requestAnimationFrame(draw);
+    }
+    return () => {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    };
   }, [
+    active,
     getOutput,
     patchSets,
     activePatchSetId,

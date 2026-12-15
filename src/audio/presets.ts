@@ -5,13 +5,14 @@
 import type { ReactivePreset } from './types';
 
 /** 기본 반응 프리셋 — Threshold(게이트) 필수 */
+/** Attack은 즉시~수십 ms, Release는 자연스럽게 유지 */
 export const DEFAULT_REACTIVE_PRESETS: ReactivePreset[] = [
   {
     id: 'worship-ballad',
     label: '예배/발라드',
     threshold: 0.12,
     gain: 1.4,
-    attackSec: 0.18,
+    attackSec: 0.04,
     releaseSec: 0.55,
     bandWeights: { low: 0.45, mid: 1, high: 0.35 },
   },
@@ -20,7 +21,7 @@ export const DEFAULT_REACTIVE_PRESETS: ReactivePreset[] = [
     label: '밴드/록',
     threshold: 0.18,
     gain: 1.8,
-    attackSec: 0.05,
+    attackSec: 0.015,
     releaseSec: 0.28,
     bandWeights: { low: 1, mid: 0.9, high: 0.7 },
   },
@@ -29,7 +30,7 @@ export const DEFAULT_REACTIVE_PRESETS: ReactivePreset[] = [
     label: 'EDM/페스티벌',
     threshold: 0.22,
     gain: 2.2,
-    attackSec: 0.02,
+    attackSec: 0.008,
     releaseSec: 0.15,
     bandWeights: { low: 1.2, mid: 0.6, high: 1 },
   },
@@ -38,7 +39,7 @@ export const DEFAULT_REACTIVE_PRESETS: ReactivePreset[] = [
     label: '잔잔한 호흡',
     threshold: 0.08,
     gain: 1.1,
-    attackSec: 0.35,
+    attackSec: 0.08,
     releaseSec: 0.9,
     bandWeights: { low: 0.6, mid: 0.8, high: 0.25 },
   },

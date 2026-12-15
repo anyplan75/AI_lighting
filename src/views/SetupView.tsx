@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLightingStore } from '../engine/store';
 import { useSharedSync } from '../hooks/useSharedSync';
-import { useArtNetOutput } from '../hooks/useArtNetOutput';
 import { useExternalInputs } from '../hooks/useExternalInputs';
 import AudioLoaderPanel from './setup/AudioLoaderPanel';
 import SectionMarkersPanel from './setup/SectionMarkersPanel';
@@ -27,7 +26,7 @@ import SetupStatusHeader from '../components/console/SetupStatusHeader';
 /** Setup 콘솔 — 좌 5카테고리 + 우 2단 그리드 (전체 무한 스크롤 없음) */
 export default function SetupView() {
   useSharedSync();
-  useArtNetOutput();
+  // Art-Net 송출은 App 최상위(Live 라우트만) — Setup에서 중복 제거
   useExternalInputs();
   useCompanionBridge();
   useFailoverWatch();

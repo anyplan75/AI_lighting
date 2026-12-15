@@ -29,11 +29,30 @@ export function createIoHub(cfg: IoHubConfig) {
   };
 
   const recentOsc: Array<{ address: string; args: unknown[]; at: number }> = [];
+  /** 직전 송출 프레임 — 채널 동일·주기 내 중복 IPC 스킵 */
+  const lastUniverse = new Map<number, Uint8Array>();
+  let lastSendAt = 0;
+  const MIN_FRAME_GAP_MS = 1000 / 40;
 
   cfg.osc.onMessage((address, args) => {
     recentOsc.push({ address, args, at: Date.now() });
     if (recentOsc.length > 50) recentOsc.shift();
   });
+
+  function universeMapsEqual(
+    next: Map<number, Uint8Array>,
+    prev: Map<number, Uint8Array>,
+  ): boolean {
+    if (next.size !== prev.size) return false;
+    for (const [u, buf] of next) {
+      const old = prev.get(u);
+      if (!old || old.length !== buf.length) return false;
+      for (let i = 0; i < buf.length; i++) {
+        if (old[i] !== buf[i]) return false;
+      }
+    }
+    return true;
+  }
 
   return {
     setOutputMode(mode: typeof outputMode, target: typeof consoleTarget) {
@@ -56,16 +75,31 @@ export function createIoHub(cfg: IoHubConfig) {
     /**
      * 렌더러가 만든 유니버스 맵을 출력 모드에 따라 송출.
      * universes: { [logicalUniverse]: number[] }
+     * 채널 변화 없거나 40FPS 주기 안 중복이면 UDP를 건너뛴다.
      */
     sendDmxFrame(universes: Record<string, number[]>) {
       const shouldArtNet =
         outputMode === 'direct' || outputMode === 'parallel';
       if (!shouldArtNet) return { sent: false, reason: 'console-only' as const };
 
+      const now = Date.now();
       const map = new Map<number, Uint8Array>();
       for (const [k, arr] of Object.entries(universes)) {
         map.set(Number(k), Uint8Array.from(arr));
       }
+
+      if (universeMapsEqual(map, lastUniverse)) {
+        return { sent: false, reason: 'unchanged' as const };
+      }
+      if (now - lastSendAt < MIN_FRAME_GAP_MS * 0.85) {
+        return { sent: false, reason: 'rate-limited' as const };
+      }
+
+      lastUniverse.clear();
+      for (const [u, buf] of map) {
+        lastUniverse.set(u, buf);
+      }
+      lastSendAt = now;
       cfg.artnet.sendFrame(map);
       return { sent: true as const, packets: map.size };
     },

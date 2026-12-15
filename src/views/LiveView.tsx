@@ -1,3 +1,7 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
 import { useEffect, useMemo, useState } from 'react';
 import ModeControl from '../components/ModeControl';
 import OverrideDock from '../components/OverrideDock';
@@ -9,53 +13,48 @@ import { getActiveArtNetProfile } from '../patch/storeFields';
 import { normalizeProfile } from '../patch/jsonIo';
 import { useSharedSync } from '../hooks/useSharedSync';
 import { useAudioEngine } from '../hooks/useAudioEngine';
-import { useArtNetOutput } from '../hooks/useArtNetOutput';
 import { useExternalInputs } from '../hooks/useExternalInputs';
 import { useCompanionBridge } from '../hooks/useCompanionBridge';
 import { useCompanionShortcuts } from '../hooks/useCompanionShortcuts';
 import { useFailoverWatch } from '../hooks/useFailoverWatch';
 
-/** Live 콘솔 — 1화면 고정, 세팅·채널 주소 비노출 */
+/** Live 콘솔 — 1화면 고정, 세팅·채널 주소 비노출. Store는 좁은 selector만. */
 export default function LiveView() {
   useSharedSync();
   useAudioEngine();
-  useArtNetOutput();
   useExternalInputs();
   useCompanionBridge();
   useCompanionShortcuts();
   useFailoverWatch();
 
-  const {
-    activeMode,
-    setMode,
-    blackout,
-    safeLook,
-    hold,
-    toggleBlackout,
-    toggleSafeLook,
-    toggleHold,
-    bpm,
-    syncSource,
-    outputProfile,
-    outputRouting,
-    overridePads,
-    activeOverrideId,
-    setOverride,
-    masterDimmer,
-    setMasterDimmer,
-    crossfadeSec,
-    setCrossfadeSec,
-    responseSpeed,
-    setResponseSpeed,
-    crossfade,
-    reactiveLevel,
-    lastInputSummary,
-    artNetProfiles,
-    activeArtNetProfileId,
-    patchSets,
-    activePatchSetId,
-    getOutput,
-  } = useLightingStore();
+  const activeMode = useLightingStore((s) => s.activeMode);
+  const setMode = useLightingStore((s) => s.setMode);
+  const blackout = useLightingStore((s) => s.blackout);
+  const safeLook = useLightingStore((s) => s.safeLook);
+  const hold = useLightingStore((s) => s.hold);
+  const toggleBlackout = useLightingStore((s) => s.toggleBlackout);
+  const toggleSafeLook = useLightingStore((s) => s.toggleSafeLook);
+  const toggleHold = useLightingStore((s) => s.toggleHold);
+  const bpm = useLightingStore((s) => s.bpm);
+  const syncSource = useLightingStore((s) => s.syncSource);
+  const outputProfile = useLightingStore((s) => s.outputProfile);
+  const outputRouting = useLightingStore((s) => s.outputRouting);
+  const overridePads = useLightingStore((s) => s.overridePads);
+  const activeOverrideId = useLightingStore((s) => s.activeOverrideId);
+  const setOverride = useLightingStore((s) => s.setOverride);
+  const masterDimmer = useLightingStore((s) => s.masterDimmer);
+  const setMasterDimmer = useLightingStore((s) => s.setMasterDimmer);
+  const crossfadeSec = useLightingStore((s) => s.crossfadeSec);
+  const setCrossfadeSec = useLightingStore((s) => s.setCrossfadeSec);
+  const responseSpeed = useLightingStore((s) => s.responseSpeed);
+  const setResponseSpeed = useLightingStore((s) => s.setResponseSpeed);
+  const crossfade = useLightingStore((s) => s.crossfade);
+  const lastInputSummary = useLightingStore((s) => s.lastInputSummary);
+  const artNetProfiles = useLightingStore((s) => s.artNetProfiles);
+  const activeArtNetProfileId = useLightingStore((s) => s.activeArtNetProfileId);
+  const patchSets = useLightingStore((s) => s.patchSets);
+  const activePatchSetId = useLightingStore((s) => s.activePatchSetId);
+  const getOutput = useLightingStore((s) => s.getOutput);
 
   const [channelCount, setChannelCount] = useState(0);
 
@@ -126,7 +125,6 @@ export default function LiveView() {
         activeMode={activeMode}
         onMode={setMode}
         bpm={bpm}
-        audioLevel={reactiveLevel}
         channelCount={channelCount}
         artNetNode={profile.name || outputProfile}
         fps={profile.fps}

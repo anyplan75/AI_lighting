@@ -1,4 +1,9 @@
-import { useEffect, useState } from 'react';
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+import { useEffect, useRef, useState } from 'react';
+import { liveFrameBus } from '../../audio/liveFrameBus';
 import type { LiveMode } from '../../engine/types';
 import ModeTabs from '../ModeTabs';
 import SafetyControls from '../SafetyControls';
@@ -17,7 +22,6 @@ interface Props {
   activeMode: LiveMode;
   onMode: (mode: LiveMode) => void;
   bpm: number;
-  audioLevel: number;
   channelCount: number;
   artNetNode: string;
   fps: number;
@@ -32,12 +36,13 @@ interface Props {
   onOpenSetup: () => void;
 }
 
-/** Live 상단 고정 상태바 — 좌 모드 · 중 미터/노드 · 우 안전+Setup */
+const METER_COUNT = 12;
+
+/** Live 상단 고정 상태바 — 오디오 미터는 liveFrameBus로 DOM만 갱신 */
 export default function LiveStatusBar({
   activeMode,
   onMode,
   bpm,
-  audioLevel,
   channelCount,
   artNetNode,
   fps,
@@ -60,6 +65,7 @@ export default function LiveStatusBar({
     lastError: null,
   });
   const [beatOn, setBeatOn] = useState(false);
+  const meterRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const tick = () => {
@@ -80,7 +86,6 @@ export default function LiveStatusBar({
     return () => window.clearInterval(id);
   }, []);
 
-  // BPM 박자 점멸 (UI만, 오디오 클록과 독립)
   useEffect(() => {
     if (!bpm || bpm < 40) {
       setBeatOn(false);
@@ -96,18 +101,40 @@ export default function LiveStatusBar({
     return () => window.clearInterval(id);
   }, [bpm]);
 
-  const levelPct = Math.round(Math.min(1, Math.max(0, audioLevel)) * 100);
+  // 오디오 레벨 — React setState 없이 막대 class만 갱신
+  useEffect(() => {
+    return liveFrameBus.subscribe((snap) => {
+      const root = meterRef.current;
+      if (!root) return;
+      const level = snap.level;
+      root.setAttribute('aria-label', `오디오 레벨 ${Math.round(level * 100)}%`);
+      const bars = root.children;
+      for (let i = 0; i < bars.length; i++) {
+        const el = bars[i] as HTMLElement;
+        const on = level >= (i + 1) / METER_COUNT;
+        let cls = 'flex-1 rounded-[1px] bg-stage-line/60';
+        if (on) {
+          cls =
+            i > 9
+              ? 'flex-1 rounded-[1px] bg-stage-danger'
+              : i > 6
+                ? 'flex-1 rounded-[1px] bg-stage-accent'
+                : 'flex-1 rounded-[1px] bg-stage-safe';
+        }
+        if (el.className !== cls) el.className = cls;
+      }
+    });
+  }, []);
+
   const artOk = backend.artnet && !backend.lastError;
 
   return (
     <header className="console-statusbar shrink-0 border-b border-stage-line bg-black/50 px-3 py-2">
       <div className="flex h-full min-h-[3.25rem] items-stretch gap-3">
-        {/* 좌: 모드 탭 */}
         <div className="flex min-w-0 shrink-0 items-center">
           <ModeTabs active={activeMode} onChange={onMode} compact />
         </div>
 
-        {/* 중: BPM · 미터 · Art-Net · 외부 */}
         <div className="flex min-w-0 flex-1 items-center justify-center gap-3 overflow-hidden">
           <div
             className={[
@@ -129,30 +156,18 @@ export default function LiveStatusBar({
           </div>
 
           <div
+            ref={meterRef}
             className="flex h-8 w-28 items-end gap-0.5 rounded-sm border border-stage-line bg-black/60 px-1.5 py-1"
             title="오디오 레벨"
-            aria-label={`오디오 레벨 ${levelPct}%`}
+            aria-label="오디오 레벨 0%"
           >
-            {Array.from({ length: 12 }).map((_, i) => {
-              const thresh = (i + 1) / 12;
-              const on = audioLevel >= thresh;
-              return (
-                <div
-                  key={i}
-                  className={[
-                    'flex-1 rounded-[1px]',
-                    on
-                      ? i > 9
-                        ? 'bg-stage-danger'
-                        : i > 6
-                          ? 'bg-stage-accent'
-                          : 'bg-stage-safe'
-                      : 'bg-stage-line/60',
-                  ].join(' ')}
-                  style={{ height: `${30 + i * 6}%` }}
-                />
-              );
-            })}
+            {Array.from({ length: METER_COUNT }).map((_, i) => (
+              <div
+                key={i}
+                className="flex-1 rounded-[1px] bg-stage-line/60"
+                style={{ height: `${30 + i * 6}%` }}
+              />
+            ))}
           </div>
 
           <div className="hidden items-center gap-2 rounded-sm border border-stage-line bg-stage-panel px-2.5 py-1.5 text-[11px] text-stage-mute tabular-nums xl:flex">
@@ -187,7 +202,6 @@ export default function LiveStatusBar({
           </div>
         </div>
 
-        {/* 우: SAFE / BLACKOUT / HOLD + Setup */}
         <div className="flex shrink-0 items-center gap-2">
           <SafetyControls
             safeLook={safeLook}
