@@ -56,14 +56,20 @@ button {
   cursor: not-allowed;
 }
 
-/* 세로 페이더 — range를 90도 회전 */
+/* 세로 페이더 wrap — 남는 칸 높이를 트랙에 넘김 */
+.console-v-fader-wrap {
+  min-height: 0;
+}
+
+/* 세로 페이더 — 회전 없이 wrap 높이를 채움. 아래가 최소값 */
 .console-v-fader {
   appearance: none;
   -webkit-appearance: none;
-  width: 110px;
-  height: 8px;
-  transform: rotate(-90deg);
-  transform-origin: center center;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 12px;
+  height: 100%;
+  margin: 0;
   background: #1a1f27;
   border: 1px solid var(--stage-line);
   border-radius: 1px;
@@ -71,19 +77,33 @@ button {
   accent-color: var(--stage-accent);
 }
 
+.console-v-fader::-webkit-slider-runnable-track {
+  width: 12px;
+  background: #1a1f27;
+  border: none;
+  border-radius: 1px;
+}
+
 .console-v-fader::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 18px;
+  width: 22px;
+  height: 12px;
   background: var(--stage-accent);
   border: 1px solid #0a0c0f;
   border-radius: 1px;
   cursor: pointer;
 }
 
+.console-v-fader::-moz-range-track {
+  width: 12px;
+  background: #1a1f27;
+  border: 1px solid var(--stage-line);
+  border-radius: 1px;
+}
+
 .console-v-fader::-moz-range-thumb {
-  width: 14px;
-  height: 18px;
+  width: 22px;
+  height: 12px;
   background: var(--stage-accent);
   border: 1px solid #0a0c0f;
   border-radius: 1px;

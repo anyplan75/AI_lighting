@@ -81,16 +81,17 @@ function VerticalFader({
 }) {
   const shown =
     displayDigits > 0 ? display.toFixed(displayDigits) : String(display);
+
   return (
     <div className="flex min-h-0 flex-col items-center gap-1 rounded-sm border border-stage-line bg-stage-panel/80 px-1 py-2">
-      <div className="text-[10px] uppercase tracking-wider text-stage-mute">
+      <div className="shrink-0 text-[10px] uppercase tracking-wider text-stage-mute">
         {label}
       </div>
-      <div className="font-mono text-xs text-white tabular-nums">
+      <div className="shrink-0 rounded-sm border border-stage-line bg-black/40 px-1 py-0.5 font-mono text-xs text-white tabular-nums">
         {shown}
         <span className="text-stage-mute">{unit}</span>
       </div>
-      <div className="relative flex min-h-0 w-full flex-1 items-center justify-center py-2">
+      <div className="console-v-fader-wrap relative flex min-h-0 w-full flex-1 items-center justify-center py-2">
         <input
           type="range"
           min={min}
