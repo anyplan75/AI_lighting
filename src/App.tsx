@@ -20,13 +20,15 @@ function ArtNetOutputHost() {
 
 export default function App() {
   return (
-    <>
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden">
       <ArtNetOutputHost />
-      <Routes>
-        <Route path="/" element={<LiveView />} />
-        <Route path="/setup" element={<SetupView />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Routes>
+          <Route path="/" element={<LiveView />} />
+          <Route path="/setup" element={<SetupView />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </div>
+    </div>
   );
 }
