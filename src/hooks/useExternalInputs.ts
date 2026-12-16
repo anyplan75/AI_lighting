@@ -43,7 +43,7 @@ export function useExternalInputs() {
         setLastInputSummary(`ableton:${ev.type}`);
       });
       if (abletonProfile.enabled) abletonRef.current.start();
-      else abletonRef.current.stop();
+      else abletonRef.current.stop(); // stop()은 멱등(이미 정지면 emit 없음)
     }
 
     if (resolumeProfile) {
@@ -65,7 +65,7 @@ export function useExternalInputs() {
         setLastInputSummary(`resolume:${ev.type}`);
       });
       if (resolumeProfile.enabled) resolumeRef.current.start();
-      else resolumeRef.current.stop();
+      else resolumeRef.current.stop(); // stop()은 멱등
     }
 
     const oscPoll = setInterval(() => {

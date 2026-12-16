@@ -33,6 +33,22 @@ describe('ResolumeInputAdapter', () => {
     adapter.stop();
   });
 
+  it('stop()은 이미 정지 상태면 stop 이벤트를 다시 내지 않는다', () => {
+    const profile = {
+      ...DEFAULT_RESOLUME_PROFILES[0]!,
+      transport: 'osc' as const,
+      enabled: true,
+    };
+    const adapter = new ResolumeInputAdapter(profile);
+    const types: string[] = [];
+    adapter.setHandler((e) => types.push(e.type));
+    adapter.start();
+    adapter.stop();
+    adapter.stop();
+    adapter.stop();
+    expect(types.filter((t) => t === 'stop')).toHaveLength(1);
+  });
+
   it('DMX ch1 상승 에지로 트리거한다', () => {
     const profile = {
       ...DEFAULT_RESOLUME_PROFILES[2]!,

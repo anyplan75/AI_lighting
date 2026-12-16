@@ -548,6 +548,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   },
 
   setLastInputSummary: (lastInputSummary) => {
+    if (get().lastInputSummary === lastInputSummary) return;
     set({ lastInputSummary });
     void syncBridge.patch({ lastInputSummary });
   },

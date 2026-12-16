@@ -58,6 +58,8 @@ export class AbletonInputAdapter {
   }
 
   stop() {
+    // 이미 정지면 emit 금지 — Resolume과 동일한 sync 스탬피드 방지
+    if (!this.running) return;
     this.running = false;
     if (this.linkTimer) {
       clearInterval(this.linkTimer);

@@ -51,6 +51,10 @@ export function useArtNetOutput(opts: UseArtNetOutputOptions = {}) {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastPayloadRef = useRef<Record<string, number[]> | null>(null);
   const lastSentAtRef = useRef(0);
+  const lastProfileKeyRef = useRef('');
+  const lastModeKeyRef = useRef('');
+  const getOutputRef = useRef(getOutput);
+  getOutputRef.current = getOutput;
 
   useEffect(() => {
     if (!active) {
@@ -59,6 +63,8 @@ export function useArtNetOutput(opts: UseArtNetOutputOptions = {}) {
         timerRef.current = null;
       }
       lastPayloadRef.current = null;
+      lastProfileKeyRef.current = '';
+      lastModeKeyRef.current = '';
       return;
     }
 
@@ -83,11 +89,20 @@ export function useArtNetOutput(opts: UseArtNetOutputOptions = {}) {
     const fps = Math.min(40, Math.max(30, profile.fps || 40));
     const interval = Math.round(1000 / fps);
 
-    void window.aiLighting?.setArtNetProfile?.(profile);
-    void window.aiLighting?.setOutputMode?.(
-      outputRouting.mode,
-      outputRouting.consoleTarget,
-    );
+    // IPC 역직렬화로 프로파일 참조만 바뀌어도 effect가 다시 돌 수 있음 → 지문으로 스킵
+    const profileKey = `${profile.id}|${profile.name}|${profile.fps}|${profile.transport}|${(profile.unicastIps ?? []).join(',')}`;
+    if (profileKey !== lastProfileKeyRef.current) {
+      lastProfileKeyRef.current = profileKey;
+      void window.aiLighting?.setArtNetProfile?.(profile);
+    }
+    const modeKey = `${outputRouting.mode}|${outputRouting.consoleTarget}`;
+    if (modeKey !== lastModeKeyRef.current) {
+      lastModeKeyRef.current = modeKey;
+      void window.aiLighting?.setOutputMode?.(
+        outputRouting.mode,
+        outputRouting.consoleTarget,
+      );
+    }
 
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
@@ -97,7 +112,7 @@ export function useArtNetOutput(opts: UseArtNetOutputOptions = {}) {
       if (now - lastSentAtRef.current < interval * 0.85) return;
 
       const patch = getActivePatchSet(fields);
-      const values = getOutput();
+      const values = getOutputRef.current();
       const buffers = buildUniverseBuffers(patch, values);
       const payload: Record<string, number[]> = {};
       for (const [u, buf] of buffers) {
@@ -116,7 +131,6 @@ export function useArtNetOutput(opts: UseArtNetOutputOptions = {}) {
     };
   }, [
     active,
-    getOutput,
     patchSets,
     activePatchSetId,
     artNetProfiles,

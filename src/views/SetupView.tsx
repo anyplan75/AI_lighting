@@ -69,7 +69,7 @@ export default function SetupView() {
   }, [loadStage4Persisted]);
 
   return (
-    <div className="console-root flex h-screen max-h-screen flex-col overflow-hidden bg-stage-bg text-white">
+    <div className="console-root flex flex-col overflow-hidden bg-stage-bg text-white">
       <SetupStatusHeader
         artnet={backend.artnet}
         osc={backend.osc}

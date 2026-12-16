@@ -10,7 +10,7 @@ interface Props {
 /** Live 하단 오버라이드 8패드 (마스터 디머는 우측 페이더) */
 export default function OverrideDock({ pads, activeId, onPad }: Props) {
   return (
-    <div className="shrink-0 border-t border-stage-line bg-black/45 px-3 py-2">
+    <div className="shrink-0 border-t border-stage-line bg-black/45 px-3 pb-2 pt-2">
       <div className="mb-1.5 flex items-center justify-between">
         <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-stage-mute">
           Override
@@ -28,7 +28,7 @@ export default function OverrideDock({ pads, activeId, onPad }: Props) {
               lit={on}
               tone="accent"
               onClick={() => onPad(on ? null : pad.id)}
-              className="aspect-[5/3] text-sm font-bold tracking-wider"
+              className="min-h-[3.25rem] text-sm font-bold tracking-wider"
             >
               {pad.label}
             </ConsoleLitButton>

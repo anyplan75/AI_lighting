@@ -120,7 +120,7 @@ export default function LiveView() {
   };
 
   return (
-    <div className="console-root flex h-screen max-h-screen flex-col overflow-hidden bg-stage-bg text-white">
+    <div className="console-root flex flex-col overflow-hidden bg-stage-bg text-white">
       <LiveStatusBar
         activeMode={activeMode}
         onMode={setMode}
