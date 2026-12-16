@@ -10,7 +10,7 @@ export default function StageFormPanel() {
   };
 
   return (
-    <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-5">
+    <section className="rounded-sm border border-stage-line bg-stage-panel/70 p-5">
       <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
         무대 · 트러스
       </h2>

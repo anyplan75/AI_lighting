@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { useSessionStore } from '../../../engine/sessionStore';
+import ConsoleLitButton from '../../../components/console/ConsoleLitButton';
 
 const RATES = [0.5, 1, 2] as const;
 
-/** 모드2 — 구간 대형 카드 · LOOP · JUMP · TAP TEMPO · 배율 */
+/** 모드2 — 구간 JUMP · LOOP · TAP · 배율 (밀도↑) */
 export default function SectionMode() {
   const analysis = useSessionStore((s) => s.analysis);
   const activeSectionId = useSessionStore((s) => s.activeSectionId);
@@ -48,22 +49,24 @@ export default function SectionMode() {
   };
 
   return (
-    <div className="flex h-full min-h-[300px] flex-col gap-5 rounded-xl border border-stage-line/80 bg-gradient-to-b from-stage-panel/90 to-stage-bg/40 px-5 py-6 shadow-[0_20px_60px_rgba(0,0,0,0.35)]">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-3">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.28em] text-stage-accent">
+          <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-stage-accent">
             Section Live
           </p>
-          <h2 className="mt-1 font-display text-3xl font-bold text-white">
+          <h2 className="mt-0.5 font-display text-xl font-bold text-white">
             {active?.label ?? '구간 없음'}
           </h2>
         </div>
-        <div className="font-mono text-sm text-stage-mute">BPM {bpm}</div>
+        <div className="font-mono text-xs text-stage-mute tabular-nums">
+          BPM {bpm}
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid min-h-0 flex-1 grid-cols-2 gap-1.5 overflow-hidden md:grid-cols-4">
         {sections.length === 0 && (
-          <p className="col-span-full text-sm text-stage-mute">
+          <p className="col-span-full self-center text-sm text-stage-mute">
             Setup에서 음원을 분석하면 구간 카드가 나타납니다.
           </p>
         )}
@@ -71,42 +74,40 @@ export default function SectionMode() {
           const isActive = sec.id === (active?.id ?? '');
           const isLoop = loopEnabled && loopSectionId === sec.id;
           return (
-            <button
+            <ConsoleLitButton
               key={sec.id}
-              type="button"
+              lit={isActive}
+              tone="accent"
               onClick={() => jumpToSection(sec.id)}
-              className={[
-                'min-h-[7.5rem] rounded-lg border px-3 py-4 text-left transition',
-                isActive
-                  ? 'border-stage-accent bg-stage-accent/20 shadow-[0_0_0_1px_rgba(56,189,248,0.35)]'
-                  : 'border-stage-line bg-black/30 hover:border-stage-mute',
-              ].join(' ')}
+              className="flex min-h-0 flex-col items-stretch justify-between px-2.5 py-2 text-left"
             >
-              <div className="text-xs uppercase tracking-[0.16em] text-stage-mute">
+              <div className="text-[10px] uppercase tracking-[0.16em] opacity-70">
                 JUMP
               </div>
-              <div className="mt-2 font-display text-2xl font-bold text-white">
+              <div className="mt-1 truncate font-display text-lg font-bold">
                 {sec.label}
               </div>
-              <div className="mt-2 flex items-center justify-between text-[11px] text-stage-mute">
+              <div className="mt-1 flex items-center justify-between text-[10px] opacity-70 tabular-nums">
                 <span>E {(sec.energy * 100).toFixed(0)}%</span>
-                {isLoop && <span className="text-stage-accent">LOOP</span>}
+                {isLoop && <span>LOOP</span>}
               </div>
-            </button>
+            </ConsoleLitButton>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <button
-          type="button"
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <ConsoleLitButton
+          lit={playing}
+          tone="accent"
           onClick={() => setPlaying(!playing)}
-          className="rounded-md border border-stage-accent bg-stage-accent/20 px-5 py-3 text-sm font-semibold text-stage-accent hover:bg-stage-accent hover:text-black"
+          className="px-4 py-2.5 text-sm"
         >
           {playing ? '일시정지' : '재생'}
-        </button>
-        <button
-          type="button"
+        </ConsoleLitButton>
+        <ConsoleLitButton
+          lit={loopEnabled}
+          tone="accent"
           onClick={() => {
             if (!active) return;
             if (loopEnabled && loopSectionId === active.id) {
@@ -115,35 +116,26 @@ export default function SectionMode() {
               setLoop(true, active.id);
             }
           }}
-          className={[
-            'rounded-md border px-5 py-3 text-sm font-semibold',
-            loopEnabled
-              ? 'border-stage-accent bg-stage-accent text-black'
-              : 'border-stage-line text-white hover:border-stage-accent',
-          ].join(' ')}
+          className="px-4 py-2.5 text-sm"
         >
           LOOP
-        </button>
-        <button
-          type="button"
+        </ConsoleLitButton>
+        <ConsoleLitButton
+          lit={tapFlash}
+          tone="accent"
           onClick={onTapTempo}
-          className={[
-            'rounded-md border px-5 py-3 text-sm font-semibold transition',
-            tapFlash
-              ? 'border-stage-accent bg-stage-accent text-black'
-              : 'border-stage-line text-white hover:border-stage-accent',
-          ].join(' ')}
+          className="px-4 py-2.5 text-sm"
         >
           TAP TEMPO
-        </button>
-        <div className="flex overflow-hidden rounded-md border border-stage-line">
+        </ConsoleLitButton>
+        <div className="flex overflow-hidden rounded-sm border border-stage-line">
           {RATES.map((r) => (
             <button
               key={r}
               type="button"
               onClick={() => setPlaybackRate(r)}
               className={[
-                'px-4 py-3 text-sm font-semibold',
+                'px-3 py-2.5 text-sm font-semibold tabular-nums',
                 playbackRate === r
                   ? 'bg-stage-accent text-black'
                   : 'bg-black/30 text-white hover:bg-black/50',

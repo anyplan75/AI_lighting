@@ -56,6 +56,10 @@ export class ResolumeInputAdapter {
   }
 
   stop() {
+    // 이미 정지면 emit 금지 — useExternalInputs effect마다 stop()이 불려
+    // setLastInputSummary → syncBridge.patch → applyShared → 프로파일 참조 갱신
+    // → effect 재실행 무한 루프가 생기고 Live/Setup 클릭이 먹통이 된다.
+    if (!this.running) return;
     this.running = false;
     this.detail = 'stopped';
     this.emit('stop', {});

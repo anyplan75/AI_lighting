@@ -165,10 +165,20 @@ export function createArtNetSender(
     },
 
     setProfile(next) {
+      const fps = clampFps(next.fps);
+      const unicastIps = [...(next.unicastIps ?? [])];
+      const same =
+        profile.id === next.id &&
+        profile.name === next.name &&
+        profile.fps === fps &&
+        profile.transport === next.transport &&
+        profile.artSync === next.artSync &&
+        profile.unicastIps.join(',') === unicastIps.join(',');
+      if (same) return;
       profile = {
         ...next,
-        fps: clampFps(next.fps),
-        unicastIps: [...(next.unicastIps ?? [])],
+        fps,
+        unicastIps,
       };
       console.log(
         `[Art-Net] profile → ${profile.name} (${profile.transport}, fps=${profile.fps}, sync=${profile.artSync})`,

@@ -66,7 +66,8 @@ export class AudioPlaybackEngine {
     this.source = this.ctx.createMediaElementSource(this.audio);
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 2048;
-    this.analyser.smoothingTimeConstant = 0.8;
+    // 0.8은 스펙트럼이 너무 느림 → 0.4로 소리에 더 빠르게 따라감
+    this.analyser.smoothingTimeConstant = 0.4;
     this.source.connect(this.analyser);
     this.analyser.connect(this.ctx.destination);
   }

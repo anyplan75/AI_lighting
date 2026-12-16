@@ -39,6 +39,22 @@ describe('AbletonInputAdapter', () => {
     adapter.stop();
   });
 
+  it('stop()은 이미 정지 상태면 stop 이벤트를 다시 내지 않는다', () => {
+    const profile = {
+      ...DEFAULT_ABLETON_PROFILES[1]!,
+      enabled: true,
+      transport: 'osc' as const,
+    };
+    const adapter = new AbletonInputAdapter(profile);
+    const events: string[] = [];
+    adapter.setHandler((e) => events.push(e.type));
+    adapter.start();
+    adapter.stop();
+    adapter.stop();
+    adapter.stop();
+    expect(events.filter((t) => t === 'stop')).toHaveLength(1);
+  });
+
   it('Link 클럭을 시작하고 상태를 보고한다', () => {
     const profile = { ...DEFAULT_ABLETON_PROFILES[0]!, enabled: true };
     const adapter = new AbletonInputAdapter(profile);

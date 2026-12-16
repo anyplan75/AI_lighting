@@ -13,7 +13,7 @@ export const DEFAULT_ABLETON_PROFILES: AbletonInputProfile[] = [
     oscPort: 11000,
     linkName: 'AI Lighting',
     midiPortName: '',
-    enabled: true,
+    enabled: false,
   },
   {
     id: 'ableton-osc',
@@ -43,7 +43,7 @@ export const DEFAULT_RESOLUME_PROFILES: ResolumeInputProfile[] = [
     oscPort: 7000,
     timecodeDevice: '',
     dmxListenPort: 6454,
-    enabled: true,
+    enabled: false,
   },
   {
     id: 'resolume-tc',

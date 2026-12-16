@@ -36,7 +36,7 @@ export default function InventoryPanel() {
   };
 
   return (
-    <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-5 lg:col-span-2">
+    <section className="rounded-sm border border-stage-line bg-stage-panel/70 p-5 lg:col-span-2">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">

@@ -38,7 +38,7 @@ export default function CompanionTokenPanel() {
   const primaryLan = lanUrls[0] ?? localUrl;
 
   return (
-    <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-5">
+    <section className="rounded-sm border border-stage-line bg-stage-panel/70 p-5">
       <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
         Companion 인증 · 원격
       </h2>

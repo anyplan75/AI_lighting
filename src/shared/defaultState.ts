@@ -36,6 +36,7 @@ export function createDefaultSharedState(): SharedSyncState {
     fftBands: { low: 0, mid: 0, high: 0 },
     reactiveLevel: 0,
     crossfadeSec: DEFAULT_CROSSFADE_SEC,
+    responseSpeed: 0.5,
     audioFileName: null,
     audioStorageKey: null,
     ...stage3,

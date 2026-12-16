@@ -1,3 +1,5 @@
+import ConsoleLitButton from './console/ConsoleLitButton';
+
 interface Props {
   safeLook: boolean;
   blackout: boolean;
@@ -5,6 +7,7 @@ interface Props {
   onSafeLook: () => void;
   onBlackout: () => void;
   onHold: () => void;
+  compact?: boolean;
 }
 
 export default function SafetyControls({
@@ -14,45 +17,38 @@ export default function SafetyControls({
   onSafeLook,
   onBlackout,
   onHold,
+  compact,
 }: Props) {
+  const size = compact
+    ? 'min-w-[4.5rem] px-2.5 py-2 text-xs'
+    : 'min-w-[9rem] px-5 py-4 text-base';
+
   return (
-    <div className="flex flex-wrap items-stretch gap-3">
-      <button
-        type="button"
+    <div className="flex items-stretch gap-1.5">
+      <ConsoleLitButton
+        lit={safeLook}
+        tone="safe"
         onClick={onSafeLook}
-        className={[
-          'min-w-[10rem] rounded-md border-2 px-6 py-4 text-lg font-bold tracking-[0.12em] transition',
-          safeLook
-            ? 'border-stage-safe bg-stage-safe text-black'
-            : 'border-stage-safe/70 bg-stage-safe/10 text-stage-safe hover:bg-stage-safe/20',
-        ].join(' ')}
+        className={size}
       >
-        SAFE LOOK
-      </button>
-      <button
-        type="button"
+        SAFE
+      </ConsoleLitButton>
+      <ConsoleLitButton
+        lit={blackout}
+        tone="danger"
         onClick={onBlackout}
-        className={[
-          'min-w-[10rem] rounded-md border-2 px-6 py-4 text-lg font-bold tracking-[0.12em] transition',
-          blackout
-            ? 'border-stage-danger bg-stage-danger text-white'
-            : 'border-stage-danger/70 bg-stage-danger/10 text-rose-300 hover:bg-stage-danger/20',
-        ].join(' ')}
+        className={size}
       >
         BLACKOUT
-      </button>
-      <button
-        type="button"
+      </ConsoleLitButton>
+      <ConsoleLitButton
+        lit={hold}
+        tone="hold"
         onClick={onHold}
-        className={[
-          'min-w-[7rem] rounded-md border px-4 py-4 text-sm font-semibold tracking-wider transition',
-          hold
-            ? 'border-sky-400 bg-sky-400/20 text-sky-200'
-            : 'border-stage-line bg-stage-panel text-stage-mute hover:text-white',
-        ].join(' ')}
+        className={size}
       >
         HOLD
-      </button>
+      </ConsoleLitButton>
     </div>
   );
 }

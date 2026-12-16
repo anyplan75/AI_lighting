@@ -8,7 +8,15 @@ interface Props {
 }
 
 export default function ModeControl({ mode }: Props) {
-  if (mode === 'timeline') return <TimelineMode />;
-  if (mode === 'section') return <SectionMode />;
-  return <ReactiveMode />;
+  return (
+    <div className="h-full min-h-0">
+      {mode === 'timeline' ? (
+        <TimelineMode />
+      ) : mode === 'section' ? (
+        <SectionMode />
+      ) : (
+        <ReactiveMode />
+      )}
+    </div>
+  );
 }

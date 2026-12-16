@@ -150,7 +150,7 @@ export default function DmxMonitorPanel() {
   }, [channels.patch]);
 
   return (
-    <section className="rounded-xl border border-stage-line bg-stage-panel/70 p-5 lg:col-span-2">
+    <section className="rounded-sm border border-stage-line bg-stage-panel/70 p-5 lg:col-span-2">
       <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
         DMX · Art-Net 모니터
       </h2>
