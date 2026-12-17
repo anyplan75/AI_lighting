@@ -33,6 +33,10 @@ describe('Companion 명령 파싱', () => {
     });
     expect(cmd?.op).toBe('setMode');
     expect(cmd?.mode).toBe(2);
+    expect(parseCompanionCommand({ op: 'cueSheetGo' })?.op).toBe('cueSheetGo');
+    expect(parseCompanionCommand({ op: 'setManualLive', value: true })?.op).toBe(
+      'setManualLive',
+    );
   });
 });
 
@@ -106,6 +110,26 @@ describe('dispatchCompanionCommand', () => {
     dispatchCompanionCommand({ op: 'toggleHold' });
     expect(useSessionStore.getState().hold).toBe(true);
     expect(useSessionStore.getState().heldValues).not.toBeNull();
+  });
+
+  it('큐시트 진행과 수동 Override', () => {
+    useSessionStore.getState().setShowCueSheet({
+      version: 1,
+      items: [],
+      songs: [],
+      currentIndex: -1,
+      standbyIndex: 0,
+      songEnded: false,
+    });
+    useSessionStore.getState().setManualLive(false);
+    useSessionStore.getState().addShowFixedCue('입장', 'cold');
+    const go = dispatchCompanionCommand({ op: 'cueSheetGo' });
+    expect(go.ok).toBe(true);
+    expect(useSessionStore.getState().showCueSheet.currentIndex).toBe(0);
+    dispatchCompanionCommand({ op: 'setManualLive', value: true });
+    expect(useSessionStore.getState().manualLive).toBe(true);
+    dispatchCompanionCommand({ op: 'setManualLive', value: false });
+    expect(useSessionStore.getState().manualLive).toBe(false);
   });
 
   it('마스터 디머 절대·상대', () => {

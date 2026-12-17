@@ -16,7 +16,7 @@
       <header class="top">
         <div>
           <p class="eyebrow">AI Lighting</p>
-          <h1>Remote</h1>
+          <h1 id="title">순서 진행</h1>
         </div>
         <div id="conn" class="conn offline">연결 안 됨</div>
       </header>
@@ -34,32 +34,34 @@
           <button type="button" id="connect" class="btn primary">연결</button>
         </div>
         <p class="hint">
-          데스크톱과 같은 Wi‑Fi에서 접속 · Bearer / X-Companion-Token
+          데스크톱과 같은 Wi‑Fi에서 접속 · 스와이프하면 수동 조작
         </p>
       </section>
 
-      <section class="card tally" id="tally-card" hidden>
-        <div class="tally-grid">
-          <div><span>모드</span><strong id="t-mode">—</strong></div>
-          <div><span>BPM</span><strong id="t-bpm">—</strong></div>
-          <div><span>디머</span><strong id="t-dim">—</strong></div>
-          <div><span>Art-Net</span><strong id="t-art">—</strong></div>
+      <section class="card show" id="show-card" hidden>
+        <p class="kicker">현재 큐</p>
+        <p id="current-label" class="cue-name">—</p>
+        <p id="song-hint" class="hint"></p>
+        <p class="kicker next">다음 큐</p>
+        <p id="next-label" class="cue-name next-name">—</p>
+        <div class="advance-row">
+          <button type="button" class="btn" id="btn-prev">이전</button>
+          <button type="button" class="btn" id="btn-next">다음</button>
+          <button type="button" class="btn primary go" id="btn-go">진행</button>
         </div>
-        <p id="t-flags" class="flags"></p>
+        <p class="hint swipe-hint">왼쪽으로 스와이프하면 수동 조작</p>
       </section>
 
-      <section class="card" id="controls" hidden>
-        <h2>모드</h2>
+      <section class="card manual" id="manual-card" hidden>
+        <p class="kicker">수동 우선순위</p>
+        <p class="hint">큐보다 위 · Blackout / Safe / Hold는 그대로 위</p>
         <div class="grid-3">
-          <button type="button" class="btn mode" data-mode="1">1 · Timeline</button>
-          <button type="button" class="btn mode" data-mode="2">2 · Section</button>
-          <button type="button" class="btn mode" data-mode="3">3 · Reactive</button>
-        </div>
-
-        <h2>안전</h2>
-        <div class="grid-3">
-          <button type="button" class="btn danger" data-op="toggleBlackout">Blackout</button>
-          <button type="button" class="btn warn" data-op="toggleSafeLook">Safe Look</button>
+          <button type="button" class="btn danger" data-op="toggleBlackout">
+            Blackout
+          </button>
+          <button type="button" class="btn warn" data-op="toggleSafeLook">
+            Safe Look
+          </button>
           <button type="button" class="btn" data-op="toggleHold">Hold</button>
         </div>
 
@@ -69,18 +71,20 @@
           <span id="dim-label">100%</span>
         </div>
 
-        <h2>섹션 · LOOP / JUMP</h2>
-        <div id="sections" class="grid-2"></div>
-        <div class="row gap">
-          <button type="button" class="btn" id="tap">Tap Tempo</button>
-          <button type="button" class="btn" id="loop-toggle">LOOP</button>
-        </div>
+        <h2>색</h2>
+        <label class="slider-label">R <input id="col-r" type="range" min="0" max="255" value="255" /></label>
+        <label class="slider-label">G <input id="col-g" type="range" min="0" max="255" value="180" /></label>
+        <label class="slider-label">B <input id="col-b" type="range" min="0" max="255" value="80" /></label>
 
-        <h2>반응 프리셋</h2>
-        <div id="presets" class="grid-2"></div>
+        <h2>위치</h2>
+        <label class="slider-label">Pan <input id="pos-pan" type="range" min="0" max="255" value="128" /></label>
+        <label class="slider-label">Tilt <input id="pos-tilt" type="range" min="0" max="255" value="128" /></label>
 
         <h2>오버라이드</h2>
         <div id="pads" class="grid-4"></div>
+
+        <button type="button" class="btn" id="btn-release">수동 해제 · 큐로</button>
+        <p class="hint swipe-hint">오른쪽으로 스와이프하면 순서 진행</p>
       </section>
     </div>
     <script src="./remote.js"></script>

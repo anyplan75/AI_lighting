@@ -16,7 +16,7 @@ import type { ServerResponse, IncomingMessage } from 'node:http';
 import type { SharedSyncState } from './sharedStore';
 import { getSharedState, patchSharedState } from './sharedStore';
 import { parseCompanionCommand } from '../src/companion/commands';
-import { buildRemoteCatalog } from './remoteCatalog';
+import { buildRemoteCatalog, describeRemoteShow } from './remoteCatalog';
 
 export type CompanionCommandPayload = Record<string, unknown>;
 
@@ -282,7 +282,42 @@ function buildTally(
     artnetLastError: extras.artnetLastError,
     outputMode: extras.outputMode,
     companionPort: port,
+    showFollow: describeRemoteShow(state).follow,
+    showCurrentLabel: describeRemoteShow(state).currentLabel,
+    showNextLabel: describeRemoteShow(state).nextLabel,
+    showSongEnded: describeRemoteShow(state).songEnded,
+    showCurrentIndex: describeRemoteShow(state).currentIndex,
+    showStandbyIndex: describeRemoteShow(state).standbyIndex,
+    manualLive: Boolean(state.manualLive),
+    ...manualFromState(state),
     updatedAt: Date.now(),
+  };
+}
+
+function manualFromState(state: SharedSyncState): {
+  manualR: number;
+  manualG: number;
+  manualB: number;
+  manualPan: number;
+  manualTilt: number;
+} {
+  const values = Array.isArray(state.manualOverrideValues)
+    ? (state.manualOverrideValues as Array<{
+        kind?: string;
+        channel?: number;
+        value?: number;
+      }>)
+    : [];
+  const pick = (kind: string, channel: number, fallback: number) => {
+    const hit = values.find((v) => v.kind === kind && v.channel === channel);
+    return typeof hit?.value === 'number' ? hit.value : fallback;
+  };
+  return {
+    manualR: pick('color', 1, 255),
+    manualG: pick('color', 2, 180),
+    manualB: pick('color', 3, 80),
+    manualPan: pick('pan', 1, 128),
+    manualTilt: pick('tilt', 2, 128),
   };
 }
 

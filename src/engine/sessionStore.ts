@@ -6,6 +6,29 @@ import type { SongSection } from '../audio/types';
 import { generateCueTimeline, patchCue } from '../cues/generate';
 import type { CueEvent, CueTimeline } from '../cues/types';
 import { gatherCueValuesAt } from '../cues/timeline';
+import { buildFixedLookValues } from '../cues/fixedLooks';
+import {
+  applyManualAdjust,
+  type ManualAdjust,
+} from '../cues/manualOverride';
+import {
+  addFixedCue,
+  addSongCue,
+  createEmptyShowCueSheet,
+  cueSheetGo as goShowCue,
+  cueSheetNext as nextShowCue,
+  cueSheetPrev as prevShowCue,
+  currentShowItem,
+  findShowSong,
+  markSongEnded,
+  moveShowCue,
+  removeShowCue,
+  songIdFromSourceKey,
+  updateShowCue,
+  upsertShowSong,
+  type ShowCueSheetState,
+  type ShowSongRecord,
+} from '../cues/showCueSheet';
 import {
   DEFAULT_CROSSFADE_SEC,
   sampleCrossfade,
@@ -124,6 +147,11 @@ export interface SessionStore {
 
   analysis: AudioAnalysisResult | null;
   cueTimeline: CueTimeline | null;
+  /** 행사 순서 큐시트. currentIndex>=0이면 모드 레이어가 이 순서를 따른다. */
+  showCueSheet: ShowCueSheetState;
+  /** 패드 스와이프 수동. Override 레이어로 큐보다 위에 올린다. */
+  manualLive: boolean;
+  manualOverrideValues: ChannelValue[] | null;
   playheadSec: number;
   playing: boolean;
   playbackRate: number;
@@ -208,6 +236,27 @@ export interface SessionStore {
   beginCrossfadeTo: (target: ChannelValue[]) => void;
   tickCrossfade: (nowMs?: number) => void;
 
+  setShowCueSheet: (sheet: ShowCueSheetState) => void;
+  addShowFixedCue: (label: string, lookId: string) => void;
+  addShowSongCue: (songId: string, label?: string) => void;
+  removeShowCue: (cueId: string) => void;
+  moveShowCue: (cueId: string, dir: -1 | 1) => void;
+  updateShowCue: (
+    cueId: string,
+    patch: Partial<{ label: string; lookId: string; songId: string }>,
+  ) => void;
+  upsertShowSong: (song: ShowSongRecord) => void;
+  registerLoadedSong: (
+    analysis: AudioAnalysisResult,
+    audioStorageKey: string,
+  ) => void;
+  cueSheetGo: () => void;
+  cueSheetNext: () => void;
+  cueSheetPrev: () => void;
+  markShowSongEnded: () => void;
+  setManualLive: (on: boolean) => void;
+  setManualAdjust: (adjust: ManualAdjust) => void;
+
   getModeLayerValues: () => ChannelValue[];
   getOutput: () => ChannelValue[];
 }
@@ -218,6 +267,8 @@ function buildLayers(state: {
   hold: boolean;
   heldValues: ChannelValue[] | null;
   activeOverrideId: string | null;
+  manualLive?: boolean;
+  manualOverrideValues?: ChannelValue[] | null;
   modeValues: ChannelValue[];
   overridePads: OverridePad[];
   safeLookValues: ChannelValue[];
@@ -226,6 +277,13 @@ function buildLayers(state: {
   const overridePad = state.overridePads.find(
     (p) => p.id === state.activeOverrideId,
   );
+  const manualOn =
+    Boolean(state.manualLive) &&
+    Array.isArray(state.manualOverrideValues) &&
+    (state.manualOverrideValues?.length ?? 0) > 0;
+  const overrideValues = manualOn
+    ? (state.manualOverrideValues ?? [])
+    : (overridePad?.values ?? []);
 
   return [
     {
@@ -245,8 +303,8 @@ function buildLayers(state: {
     },
     {
       layer: 'override',
-      active: Boolean(overridePad),
-      values: overridePad?.values ?? [],
+      active: manualOn || Boolean(overridePad),
+      values: overrideValues,
     },
     {
       layer: 'mode',
@@ -340,6 +398,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   analysis: null,
   cueTimeline: null,
+  showCueSheet: createEmptyShowCueSheet(),
+  manualLive: false,
+  manualOverrideValues: null,
   playheadSec: 0,
   playing: false,
   playbackRate: 1,
@@ -373,6 +434,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     s.beginCrossfadeTo(target);
     set({ activeMode: mode, modeTargetValues: target });
     void syncBridge.patch({ activeMode: mode });
+    if (get().showCueSheet.currentIndex >= 0) {
+      refreshShowModeValues();
+    }
   },
 
   toggleBlackout: () => {
@@ -399,6 +463,19 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   },
 
   setOverride: (padId) => {
+    const pad = get().overridePads.find((p) => p.id === padId);
+    if (get().manualLive && pad) {
+      const snapshot = pad.values.map((v) => ({ ...v, changedAt: Date.now() }));
+      set({
+        activeOverrideId: padId,
+        manualOverrideValues: snapshot,
+      });
+      void syncBridge.patch({
+        activeOverrideId: padId,
+        manualOverrideValues: snapshot,
+      });
+      return;
+    }
     set({ activeOverrideId: padId });
     void syncBridge.patch({ activeOverrideId: padId });
   },
@@ -735,6 +812,12 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
           : get().activeOverrideId,
       analysis: shared.analysis,
       cueTimeline: shared.cueTimeline,
+      showCueSheet: shared.showCueSheet ?? get().showCueSheet,
+      manualLive: shared.manualLive ?? get().manualLive,
+      manualOverrideValues:
+        shared.manualOverrideValues !== undefined
+          ? shared.manualOverrideValues
+          : get().manualOverrideValues,
       playheadSec: shared.playheadSec,
       playing: shared.playing,
       playbackRate: shared.playbackRate,
@@ -782,13 +865,14 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         shared.activeMa2ProfileId ?? get().activeMa2ProfileId,
       lastInputSummary: shared.lastInputSummary ?? get().lastInputSummary,
       fixtures: activePatch.fixtures.map(patchFixtureToDef),
-      modeTargetValues: computeModeValues({
+      modeTargetValues: computeFollowModeValues({
+        ...get(),
         activeMode: shared.activeMode,
         cueTimeline: shared.cueTimeline,
         playheadSec: shared.playheadSec,
         reactiveLevel: shared.reactiveLevel,
         fftBands: shared.fftBands,
-        modeBaseValues: get().modeBaseValues,
+        showCueSheet: shared.showCueSheet ?? get().showCueSheet,
       }),
     });
   },
@@ -855,13 +939,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         (secItem) =>
           playheadSec >= secItem.startSec && playheadSec < secItem.endSec,
       ) ?? null;
-    const modeTargetValues = computeModeValues({
-      activeMode: s.activeMode,
-      cueTimeline: s.cueTimeline,
+    const modeTargetValues = computeFollowModeValues({
+      ...s,
       playheadSec,
-      reactiveLevel: s.reactiveLevel,
-      fftBands: s.fftBands,
-      modeBaseValues: s.modeBaseValues,
     });
     set({
       playheadSec,
@@ -971,13 +1051,10 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       set({ fftBands, reactiveLevel });
       return;
     }
-    const modeTargetValues = computeModeValues({
-      activeMode: s.activeMode,
-      cueTimeline: s.cueTimeline,
-      playheadSec: s.playheadSec,
+    const modeTargetValues = computeFollowModeValues({
+      ...s,
       fftBands,
       reactiveLevel,
-      modeBaseValues: s.modeBaseValues,
     });
     set({ fftBands, reactiveLevel, modeTargetValues });
   },
@@ -1008,6 +1085,128 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     }
   },
 
+  setShowCueSheet: (sheet) => {
+    set({ showCueSheet: sheet });
+    persistShowCueSheet(sheet);
+  },
+
+  addShowFixedCue: (label, lookId) => {
+    const sheet = addFixedCue(get().showCueSheet, label, lookId);
+    get().setShowCueSheet(sheet);
+  },
+
+  addShowSongCue: (songId, label) => {
+    const sheet = addSongCue(get().showCueSheet, songId, label);
+    get().setShowCueSheet(sheet);
+  },
+
+  removeShowCue: (cueId) => {
+    const sheet = removeShowCue(get().showCueSheet, cueId);
+    get().setShowCueSheet(sheet);
+    if (sheet.currentIndex < 0) refreshShowModeValues();
+    else applyShowCueExecution(sheet.currentIndex);
+  },
+
+  moveShowCue: (cueId, dir) => {
+    get().setShowCueSheet(moveShowCue(get().showCueSheet, cueId, dir));
+  },
+
+  updateShowCue: (cueId, patch) => {
+    const sheet = updateShowCue(get().showCueSheet, cueId, patch);
+    get().setShowCueSheet(sheet);
+    if (sheet.currentIndex >= 0) applyShowCueExecution(sheet.currentIndex);
+  },
+
+  upsertShowSong: (song) => {
+    get().setShowCueSheet(upsertShowSong(get().showCueSheet, song));
+  },
+
+  registerLoadedSong: (analysis, audioStorageKey) => {
+    const cueTimeline = generateCueTimeline(analysis, get().fixtures);
+    const song: ShowSongRecord = {
+      id: songIdFromSourceKey(analysis.sourceKey),
+      fileName: analysis.fileName,
+      audioStorageKey,
+      analysis,
+      cueTimeline,
+    };
+    get().upsertShowSong(song);
+  },
+
+  cueSheetGo: () => {
+    const next = goShowCue(get().showCueSheet);
+    get().setShowCueSheet(next);
+    if (next.currentIndex >= 0) applyShowCueExecution(next.currentIndex);
+  },
+
+  cueSheetNext: () => {
+    get().setShowCueSheet(nextShowCue(get().showCueSheet));
+  },
+
+  cueSheetPrev: () => {
+    const next = prevShowCue(get().showCueSheet);
+    get().setShowCueSheet(next);
+    if (next.currentIndex >= 0) applyShowCueExecution(next.currentIndex);
+  },
+
+  markShowSongEnded: () => {
+    const sheet = markSongEnded(get().showCueSheet);
+    set({ showCueSheet: sheet, playing: false });
+    persistShowCueSheet(sheet);
+    void syncBridge.patch({ playing: false, showCueSheet: sheet });
+  },
+
+  setManualLive: (on) => {
+    if (!on) {
+      set({ manualLive: false, manualOverrideValues: null });
+      void syncBridge.patch({
+        manualLive: false,
+        manualOverrideValues: null,
+      });
+      return;
+    }
+    // 마스터 디머를 곱하기 전 값을 Override 스냅샷으로 잡는다. 디머가 두 번 곱해지지 않게.
+    const s = get();
+    const snapshot = mergeLayers(
+      buildLayers({
+        blackout: s.blackout,
+        safeLook: s.safeLook,
+        hold: s.hold,
+        heldValues: s.heldValues,
+        activeOverrideId: s.activeOverrideId,
+        manualLive: s.manualLive,
+        manualOverrideValues: s.manualOverrideValues,
+        modeValues: s.getModeLayerValues(),
+        overridePads: s.overridePads,
+        safeLookValues: s.safeLookValues,
+        fixtures: s.fixtures,
+      }),
+    ).map((v) => ({ ...v }));
+    set({
+      manualLive: true,
+      manualOverrideValues: snapshot,
+      activeOverrideId: null,
+    });
+    void syncBridge.patch({
+      manualLive: true,
+      manualOverrideValues: snapshot,
+      activeOverrideId: null,
+    });
+  },
+
+  setManualAdjust: (adjust) => {
+    const s = get();
+    if (!s.manualLive) s.setManualLive(true);
+    const base =
+      get().manualOverrideValues ?? get().getOutput().map((v) => ({ ...v }));
+    const next = applyManualAdjust(base, adjust, get().fixtures);
+    set({ manualLive: true, manualOverrideValues: next });
+    void syncBridge.patch({
+      manualLive: true,
+      manualOverrideValues: next,
+    });
+  },
+
   getModeLayerValues: () => {
     const s = get();
     s.tickCrossfade();
@@ -1029,6 +1228,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         hold: s.hold,
         heldValues: s.heldValues,
         activeOverrideId: s.activeOverrideId,
+        manualLive: s.manualLive,
+        manualOverrideValues: s.manualOverrideValues,
         modeValues,
         overridePads: s.overridePads,
         safeLookValues: s.safeLookValues,
@@ -1038,6 +1239,116 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     return applyMasterDimmer(merged, s.masterDimmer);
   },
 }));
+
+function persistShowCueSheet(sheet: ShowCueSheetState) {
+  void syncBridge.patch({ showCueSheet: sheet });
+}
+
+function computeFollowModeValues(s: {
+  activeMode: LiveMode;
+  cueTimeline: CueTimeline | null;
+  playheadSec: number;
+  reactiveLevel: number;
+  fftBands: FftBands;
+  modeBaseValues: {
+    timeline: ChannelValue[];
+    section: ChannelValue[];
+    reactive: ChannelValue[];
+  };
+  fixtures: FixtureDef[];
+  showCueSheet: ShowCueSheetState;
+}): ChannelValue[] {
+  const item = currentShowItem(s.showCueSheet);
+  if (item?.kind === 'fixed') {
+    return buildFixedLookValues(item.lookId ?? 'house', s.fixtures);
+  }
+  if (item?.kind === 'song') {
+    const song = findShowSong(s.showCueSheet, item.songId);
+    const timeline = song?.cueTimeline ?? s.cueTimeline;
+    const fromCues = gatherCueValuesAt(timeline, s.playheadSec);
+    if (fromCues.length > 0) return fromCues;
+  }
+  return computeModeValues({
+    activeMode: s.activeMode,
+    cueTimeline: s.cueTimeline,
+    playheadSec: s.playheadSec,
+    reactiveLevel: s.reactiveLevel,
+    fftBands: s.fftBands,
+    modeBaseValues: s.modeBaseValues,
+  });
+}
+
+function refreshShowModeValues() {
+  const s = useSessionStore.getState();
+  const target = computeFollowModeValues(s);
+  s.beginCrossfadeTo(target);
+  useSessionStore.setState({ modeTargetValues: target });
+}
+
+function applyShowCueExecution(index: number) {
+  const s = useSessionStore.getState();
+  const item = s.showCueSheet.items[index];
+  if (!item) return;
+
+  if (item.kind === 'fixed') {
+    const target = buildFixedLookValues(item.lookId ?? 'house', s.fixtures);
+    s.beginCrossfadeTo(target);
+    useSessionStore.setState({
+      playing: false,
+      modeTargetValues: target,
+      activeMode: 'timeline',
+    });
+    void syncBridge.patch({
+      playing: false,
+      activeMode: 'timeline',
+      showCueSheet: s.showCueSheet,
+    });
+    return;
+  }
+
+  const song = findShowSong(s.showCueSheet, item.songId);
+  if (!song) return;
+  const playheadSec = 0;
+  const target = gatherCueValuesAt(song.cueTimeline, playheadSec);
+  const modeTargetValues =
+    target.length > 0
+      ? target
+      : computeModeValues({
+          activeMode: 'timeline',
+          cueTimeline: song.cueTimeline,
+          playheadSec,
+          modeBaseValues: s.modeBaseValues,
+        });
+  s.beginCrossfadeTo(modeTargetValues);
+  useSessionStore.setState({
+    analysis: song.analysis,
+    cueTimeline: song.cueTimeline,
+    audioFileName: song.fileName,
+    audioStorageKey: song.audioStorageKey,
+    bpm: song.analysis.beatGrid.bpm,
+    playheadSec,
+    playing: true,
+    loopEnabled: false,
+    loopSectionId: null,
+    activeSectionId: song.analysis.sections[0]?.id ?? null,
+    activeMode: 'timeline',
+    modeTargetValues,
+  });
+  void syncBridge.patch({
+    analysis: song.analysis,
+    cueTimeline: song.cueTimeline,
+    audioFileName: song.fileName,
+    audioStorageKey: song.audioStorageKey,
+    bpm: song.analysis.beatGrid.bpm,
+    playheadSec,
+    playing: true,
+    loopEnabled: false,
+    loopSectionId: null,
+    activeSectionId: song.analysis.sections[0]?.id ?? null,
+    activeMode: 'timeline',
+    showCueSheet: s.showCueSheet,
+  });
+}
 
 function computeModeValues(params: {
   activeMode: LiveMode;

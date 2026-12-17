@@ -38,6 +38,9 @@ export interface SharedSyncState {
   companionCommand: Record<string, unknown> | null;
   analysis: unknown | null;
   cueTimeline: unknown | null;
+  showCueSheet: unknown;
+  manualLive: boolean;
+  manualOverrideValues: unknown[] | null;
   playheadSec: number;
   playing: boolean;
   playbackRate: number;
@@ -131,6 +134,16 @@ function createDefaultSharedState(): SharedSyncState {
     companionCommand: null,
     analysis: null,
     cueTimeline: null,
+    showCueSheet: {
+      version: 1,
+      items: [],
+      songs: [],
+      currentIndex: -1,
+      standbyIndex: 0,
+      songEnded: false,
+    },
+    manualLive: false,
+    manualOverrideValues: null,
     playheadSec: 0,
     playing: false,
     playbackRate: 1,

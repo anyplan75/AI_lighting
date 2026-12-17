@@ -13,7 +13,7 @@ export const SETUP_CATEGORIES: Array<{
   { id: 'stage', label: '무대·장비', hint: '인벤토리·배치·AI' },
   { id: 'output', label: '출력·DMX', hint: '패치·Art-Net·모니터' },
   { id: 'external', label: '외부연동', hint: 'I/O·Companion·싱크' },
-  { id: 'audio', label: '음원·큐', hint: '분석·마커·큐' },
+  { id: 'audio', label: '음원·큐', hint: '분석·행사 큐시트' },
   { id: 'reactive', label: '반응 튜닝', hint: '게이트·Gain·AR' },
 ];
 

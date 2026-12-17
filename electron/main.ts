@@ -498,16 +498,29 @@ app.whenReady().then(async () => {
 
   ipcMain.handle(
     'audio:save-buffer',
-    async (_event, payload: { fileName: string; data: ArrayBuffer }) => {
-      const key = 'current';
+    async (
+      _event,
+      payload: { fileName: string; data: ArrayBuffer; storageKey?: string },
+    ) => {
       const safeName = path.basename(payload.fileName);
-      const target = path.join(dataDir(), 'audio', key);
-      const metaPath = path.join(dataDir(), 'audio', `${key}.meta.json`);
-      fs.writeFileSync(target, Buffer.from(payload.data));
-      fs.writeFileSync(
-        metaPath,
-        JSON.stringify({ fileName: safeName, savedAt: new Date().toISOString() }),
-      );
+      const rawKey = payload.storageKey
+        ? path.basename(payload.storageKey)
+        : 'current';
+      const key = rawKey.replace(/[^a-zA-Z0-9._-]+/g, '_') || 'current';
+      const writeOne = (storageKey: string) => {
+        const target = path.join(dataDir(), 'audio', storageKey);
+        const metaPath = path.join(dataDir(), 'audio', `${storageKey}.meta.json`);
+        fs.writeFileSync(target, Buffer.from(payload.data));
+        fs.writeFileSync(
+          metaPath,
+          JSON.stringify({
+            fileName: safeName,
+            savedAt: new Date().toISOString(),
+          }),
+        );
+      };
+      writeOne(key);
+      if (key !== 'current') writeOne('current');
       return { storageKey: key, fileName: safeName };
     },
   );

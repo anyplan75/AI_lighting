@@ -1,6 +1,7 @@
 import { DEFAULT_REACTIVE_PRESETS } from '../audio/presets';
 import { DEFAULT_CROSSFADE_SEC } from '../engine/crossfade';
 import { createDefaultStage3Fields } from '../patch/storeFields';
+import { createEmptyShowCueSheet } from '../cues/showCueSheet';
 import type { SharedSyncState } from './types';
 
 export function createDefaultSharedState(): SharedSyncState {
@@ -22,6 +23,9 @@ export function createDefaultSharedState(): SharedSyncState {
     companionCommand: null,
     analysis: null,
     cueTimeline: null,
+    showCueSheet: createEmptyShowCueSheet(),
+    manualLive: false,
+    manualOverrideValues: null,
     playheadSec: 0,
     playing: false,
     playbackRate: 1,

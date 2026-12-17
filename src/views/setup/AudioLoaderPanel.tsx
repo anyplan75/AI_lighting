@@ -6,6 +6,7 @@ import {
   serializeAnalysis,
 } from '../../audio/jsonIo';
 import { mimeFromFileName } from '../../audio/playback';
+import { songIdFromSourceKey } from '../../cues/showCueSheet';
 import { useSessionStore } from '../../engine/sessionStore';
 
 export default function AudioLoaderPanel() {
@@ -13,6 +14,7 @@ export default function AudioLoaderPanel() {
   const setAnalysis = useSessionStore((s) => s.setAnalysis);
   const setAudioStorage = useSessionStore((s) => s.setAudioStorage);
   const regenerateCues = useSessionStore((s) => s.regenerateCues);
+  const registerLoadedSong = useSessionStore((s) => s.registerLoadedSong);
   const cueTimeline = useSessionStore((s) => s.cueTimeline);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -37,19 +39,27 @@ export default function AudioLoaderPanel() {
         setMessage('저장된 분석 JSON을 재사용합니다.');
       }
 
+      const storageKey = result
+        ? songIdFromSourceKey(result.sourceKey)
+        : 'current';
       if (window.aiLighting?.saveAudioBuffer) {
         const saved = await window.aiLighting.saveAudioBuffer(
           file.name,
           buffer,
+          storageKey,
         );
         setAudioStorage(saved.storageKey, saved.fileName);
       } else {
         // 브라우저: object URL은 Live가 같은 문서일 때만 — 키만 표시
-        setAudioStorage('browser-local', file.name);
+        setAudioStorage(storageKey, file.name);
       }
 
       if (result) {
         setAnalysis(result, file.name);
+        registerLoadedSong(
+          result,
+          useSessionStore.getState().audioStorageKey ?? storageKey,
+        );
         if (window.aiLighting?.saveAnalysisJson) {
           await window.aiLighting.saveAnalysisJson(
             serializeAnalysis(result),
