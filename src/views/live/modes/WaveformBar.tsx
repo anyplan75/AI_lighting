@@ -10,6 +10,8 @@ interface Props {
   /** 초기/정적 진행 (버스가 durationSec와 함께 갱신) */
   durationSec: number;
   markers?: number[]; // 0–1
+  /** Live 하단처럼 세로가 좁을 때 파형을 낮춤 */
+  compact?: boolean;
 }
 
 /** 파형 + 플레이헤드. 진행은 liveFrameBus로 SVG 속성만 갱신. */
@@ -17,6 +19,7 @@ export default function WaveformBar({
   peaks,
   durationSec,
   markers = [],
+  compact = false,
 }: Props) {
   const w = 800;
   const h = 64;
@@ -60,7 +63,10 @@ export default function WaveformBar({
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      className="h-16 w-full overflow-hidden rounded-md bg-black/40"
+      className={[
+        compact ? 'h-9' : 'h-16',
+        'w-full overflow-hidden rounded-md bg-black/40',
+      ].join(' ')}
       preserveAspectRatio="none"
       aria-hidden
     >

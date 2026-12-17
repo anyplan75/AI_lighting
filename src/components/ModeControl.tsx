@@ -13,13 +13,13 @@ export default function ModeControl({ mode }: Props) {
   const follow = useSessionStore((s) => s.showCueSheet.currentIndex >= 0);
   if (follow) {
     return (
-      <div className="h-full min-h-0">
+      <div className="h-full min-h-0 overflow-hidden">
         <CueSheetLivePanel />
       </div>
     );
   }
   return (
-    <div className="h-full min-h-0">
+    <div className="h-full min-h-0 overflow-hidden">
       {mode === 'timeline' ? (
         <TimelineMode />
       ) : mode === 'section' ? (

@@ -56,6 +56,13 @@ button {
   cursor: not-allowed;
 }
 
+/* Live 하단: 타임라인·현재/다음 큐·재생이 한 줄로 겹치지 않게 높이를 지킴 */
+.live-mode-band {
+  height: 13.75rem;
+  min-height: 13.75rem;
+  max-height: 15.5rem;
+}
+
 /* 세로 페이더 wrap — 남는 칸 높이를 트랙에 넘김 */
 .console-v-fader-wrap {
   min-height: 0;

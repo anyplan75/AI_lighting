@@ -49,19 +49,19 @@ export default function CueSheetLivePanel() {
       : '고정 조명 유지';
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-2">
+    <div className="flex h-full min-h-0 flex-col gap-1 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-2">
       <div className="flex shrink-0 items-baseline justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-stage-accent">
             행사 큐시트
           </p>
-          <h2 className="mt-0.5 truncate font-display text-base font-bold text-white">
+          <h2 className="truncate font-display text-sm font-bold text-white">
             {labels.currentLabel}
           </h2>
         </div>
         <div
           ref={timeRef}
-          className="font-mono text-xs text-stage-mute tabular-nums"
+          className="shrink-0 font-mono text-xs text-stage-mute tabular-nums"
         >
           {item?.kind === 'song'
             ? `${formatTime(liveFrameBus.get().playheadSec)} / ${formatTime(duration)}`
@@ -70,12 +70,13 @@ export default function CueSheetLivePanel() {
       </div>
 
       {item?.kind === 'song' && (
-        <div className="shrink-0 space-y-1.5">
+        <div className="shrink-0 space-y-1">
           <WaveformBar
+            compact
             peaks={analysis?.waveform.peaks ?? []}
             durationSec={duration}
           />
-          <div className="relative h-2.5 overflow-hidden rounded-sm bg-black/50">
+          <div className="relative h-1.5 overflow-hidden rounded-sm bg-black/50">
             <div
               ref={progressFillRef}
               className="absolute inset-y-0 left-0 bg-stage-accent"
@@ -92,24 +93,24 @@ export default function CueSheetLivePanel() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-2 gap-2">
-        <div className="flex min-h-0 flex-col justify-center rounded-sm border border-stage-line bg-black/25 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-[0.2em] text-stage-mute">
+      <div className="grid min-h-0 shrink-0 grid-cols-2 gap-2">
+        <div className="flex min-h-[3.25rem] min-w-0 flex-col justify-center overflow-hidden rounded-sm border border-stage-line bg-black/25 px-3 py-1.5">
+          <p className="shrink-0 text-[10px] uppercase tracking-[0.2em] text-stage-mute">
             현재 큐
           </p>
-          <p className="mt-1 truncate text-base font-semibold text-white">
+          <p className="mt-0.5 truncate text-sm font-semibold text-white">
             {labels.currentLabel}
           </p>
-          <p className="mt-0.5 text-[11px] text-stage-mute">{songHint}</p>
+          <p className="mt-0.5 truncate text-[11px] text-stage-mute">{songHint}</p>
         </div>
-        <div className="flex min-h-0 flex-col justify-center rounded-sm border border-stage-accent/40 bg-stage-accent/10 px-3 py-2">
-          <p className="text-[10px] uppercase tracking-[0.2em] text-stage-mute">
+        <div className="flex min-h-[3.25rem] min-w-0 flex-col justify-center overflow-hidden rounded-sm border border-stage-accent/40 bg-stage-accent/10 px-3 py-1.5">
+          <p className="shrink-0 text-[10px] uppercase tracking-[0.2em] text-stage-mute">
             다음 큐
           </p>
-          <p className="mt-1 truncate text-base font-semibold text-white">
+          <p className="mt-0.5 truncate text-sm font-semibold text-white">
             {labels.nextLabel}
           </p>
-          <p className="mt-0.5 text-[11px] text-stage-mute">패드에서 진행</p>
+          <p className="mt-0.5 truncate text-[11px] text-stage-mute">패드에서 진행</p>
         </div>
       </div>
     </div>

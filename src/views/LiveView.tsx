@@ -149,7 +149,7 @@ export default function LiveView() {
       />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="h-[70%] min-h-0 shrink-0 overflow-hidden">
+        <div className="min-h-0 flex-1 overflow-hidden">
           <LiveStageBand />
         </div>
 
@@ -164,7 +164,8 @@ export default function LiveView() {
           lookHint={lookHint}
         />
 
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(11rem,16%)] overflow-hidden">
+        {/* 큐 카드·재생 줄이 줄어들며 겹치지 않게 하단 밴드 최소 높이를 확보 */}
+        <div className="live-mode-band grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(11rem,16%)] overflow-hidden">
           <main className="min-h-0 overflow-hidden p-1.5">
             <ModeControl mode={activeMode} />
           </main>
