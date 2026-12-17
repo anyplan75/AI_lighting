@@ -67,31 +67,32 @@ export default function TimelineMode() {
     duration > 0 ? liveFrameBus.get().playheadSec / duration : 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-2">
+    <div className="flex h-full min-h-0 flex-col gap-1 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-2">
       <div className="flex shrink-0 items-baseline justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-stage-accent">
             Timeline MR
           </p>
-          <h2 className="mt-0.5 truncate font-display text-base font-bold text-white">
+          <h2 className="truncate font-display text-sm font-bold text-white">
             {analysis?.fileName ?? '음원을 Setup에서 불러오세요'}
           </h2>
         </div>
         <div
           ref={timeRef}
-          className="font-mono text-xs text-stage-mute tabular-nums"
+          className="shrink-0 font-mono text-xs text-stage-mute tabular-nums"
         >
           {formatTime(liveFrameBus.get().playheadSec)} / {formatTime(duration)}
         </div>
       </div>
 
-      <div className="shrink-0 space-y-1.5">
+      <div className="shrink-0 space-y-1">
         <WaveformBar
+          compact
           peaks={analysis?.waveform.peaks ?? []}
           durationSec={duration}
           markers={sectionMarks}
         />
-        <div className="relative h-2.5 overflow-hidden rounded-sm bg-black/50">
+        <div className="relative h-1.5 overflow-hidden rounded-sm bg-black/50">
           <div
             ref={progressFillRef}
             className="absolute inset-y-0 left-0 bg-stage-accent"
@@ -100,7 +101,8 @@ export default function TimelineMode() {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-2 gap-2">
+      {/* 현재/다음 큐 — 재생 줄과 분리. 높이가 줄어도 글자가 아래로 넘치지 않음 */}
+      <div className="grid shrink-0 grid-cols-2 gap-2">
         <CueCard
           title="현재 큐"
           cueLabel={cueSnap.current?.label}
@@ -114,12 +116,12 @@ export default function TimelineMode() {
         />
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="mt-auto flex shrink-0 items-center gap-2">
         <ConsoleLitButton
           lit={playing}
           tone="accent"
           onClick={() => setPlaying(!playing)}
-          className="min-w-[7rem] px-4 py-2 text-sm"
+          className="min-w-[7rem] px-4 py-1.5 text-sm"
         >
           {playing ? '일시정지' : '재생'}
         </ConsoleLitButton>
@@ -127,7 +129,7 @@ export default function TimelineMode() {
           tone="neutral"
           onClick={jumpNext}
           disabled={!cueSnap.next}
-          className="min-w-[7rem] px-4 py-2 text-sm disabled:opacity-40"
+          className="min-w-[7rem] px-4 py-1.5 text-sm disabled:opacity-40"
         >
           Next Cue
         </ConsoleLitButton>
@@ -150,20 +152,20 @@ function CueCard({
   return (
     <div
       className={[
-        'flex min-h-0 flex-col justify-center rounded-sm border px-3 py-2',
+        'flex min-h-[3.25rem] min-w-0 flex-col justify-center overflow-hidden rounded-sm border px-3 py-1.5',
         accent
           ? 'border-stage-accent/40 bg-stage-accent/10'
           : 'border-stage-line bg-black/25',
       ].join(' ')}
     >
-      <p className="text-[10px] uppercase tracking-[0.2em] text-stage-mute">
+      <p className="shrink-0 text-[10px] uppercase tracking-[0.2em] text-stage-mute">
         {title}
       </p>
-      <p className="mt-1 truncate text-base font-semibold text-white">
+      <p className="mt-0.5 truncate text-sm font-semibold text-white">
         {cueLabel ?? '—'}
       </p>
-      <p className="mt-0.5 font-mono text-[11px] text-stage-mute tabular-nums">
-        {time != null ? formatTime(time) : ''}
+      <p className="mt-0.5 shrink-0 font-mono text-[11px] text-stage-mute tabular-nums">
+        {time != null ? formatTime(time) : '\u00a0'}
       </p>
     </div>
   );
