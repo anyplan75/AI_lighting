@@ -67,13 +67,13 @@ export default function TimelineMode() {
     duration > 0 ? liveFrameBus.get().playheadSec / duration : 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-3">
+    <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-2">
       <div className="flex shrink-0 items-baseline justify-between gap-2">
         <div>
           <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-stage-accent">
             Timeline MR
           </p>
-          <h2 className="mt-0.5 truncate font-display text-lg font-bold text-white">
+          <h2 className="mt-0.5 truncate font-display text-base font-bold text-white">
             {analysis?.fileName ?? '음원을 Setup에서 불러오세요'}
           </h2>
         </div>
@@ -119,7 +119,7 @@ export default function TimelineMode() {
           lit={playing}
           tone="accent"
           onClick={() => setPlaying(!playing)}
-          className="min-w-[8rem] px-5 py-3 text-sm"
+          className="min-w-[7rem] px-4 py-2 text-sm"
         >
           {playing ? '일시정지' : '재생'}
         </ConsoleLitButton>
@@ -127,7 +127,7 @@ export default function TimelineMode() {
           tone="neutral"
           onClick={jumpNext}
           disabled={!cueSnap.next}
-          className="min-w-[8rem] px-5 py-3 text-sm disabled:opacity-40"
+          className="min-w-[7rem] px-4 py-2 text-sm disabled:opacity-40"
         >
           Next Cue
         </ConsoleLitButton>

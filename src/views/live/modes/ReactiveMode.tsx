@@ -46,15 +46,15 @@ export default function ReactiveMode() {
   }, []);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-3">
+    <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-2">
       <div className="shrink-0">
         <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-stage-accent">
           Reactive Live
         </p>
-        <h2 className="mt-0.5 font-display text-xl font-bold text-white">
+        <h2 className="mt-0.5 font-display text-base font-bold text-white">
           {active?.label ?? '반응 프리셋'}
         </h2>
-        <p className="mt-0.5 text-[11px] text-stage-mute">
+          <p className="mt-0.5 truncate text-[11px] text-stage-mute">
           {audioFileName
             ? '게이트 ON · 실시간 FFT'
             : 'Setup에서 음원을 불러오면 FFT가 연결됩니다'}
