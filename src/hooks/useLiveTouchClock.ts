@@ -31,7 +31,10 @@ export function useLiveTouchClock() {
         const snapshot = buildLiveTouchSnapshot({
           state: cur.liveTouch,
           patchFixtures: patch.fixtures,
+          patch,
           fixtures: cur.fixtures,
+          widthM: cur.stageForm?.widthM,
+          depthM: cur.stageForm?.depthM,
           output: cur.getOutput(),
           preview,
           blackout: cur.blackout,

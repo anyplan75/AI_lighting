@@ -14,7 +14,7 @@ Art-Net 우선 조명 자동화·라이브 제어 앱입니다. Electron + React
 cd ~/Dev/AI_lighting
 npm install
 npm test                 # 엔진·Companion·페일오버·음원·큐·패치·AI 단위/통합 테스트
-npm run electron:dev     # Vite + Electron Live 창 (vite-plugin-electron)
+npm run electron:dev     # 원격 무대 렌더러 묶은 뒤 Vite + Electron Live 창
 npm run build            # 배포 번들 (sourcemap off · minify · drop console)
 npm run scan:leak        # dist/dist-electron 문자열 누출 스캔
 npm run pack             # electron-builder asar 패키지 (선택)

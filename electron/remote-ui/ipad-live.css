@@ -18,7 +18,7 @@ html.ipad-live .app {
 
 html.ipad-live #ipad-live {
   display: grid;
-  grid-template-rows: 50px minmax(0, 1fr) minmax(168px, 28%);
+  grid-template-rows: 50px minmax(0, 1fr) minmax(200px, 32%);
   height: 100dvh;
   width: 100vw;
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
@@ -34,7 +34,7 @@ html.ipad-live #ipad-live {
 
 .lt-bar {
   display: grid;
-  grid-template-columns: 1.3fr auto 1.4fr;
+  grid-template-columns: minmax(220px, 1.2fr) auto minmax(280px, 1.4fr);
   align-items: center;
   gap: 8px;
   height: 50px;
@@ -45,10 +45,12 @@ html.ipad-live #ipad-live {
 
 .lt-bar h1 {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.02em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lt-meta {
@@ -147,19 +149,80 @@ html.ipad-live #ipad-live {
 
 .lt-edit {
   position: absolute;
+  top: 8px;
   right: 8px;
-  bottom: 8px;
   left: 8px;
+  z-index: 3;
   display: none;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-  padding: 6px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
   border-radius: 10px;
-  background: rgba(10, 14, 20, 0.88);
+  background: rgba(10, 14, 20, 0.94);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
 .lt-edit.on { display: flex; }
+
+.lt-edit-actions,
+.lt-edit-params {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lt-edit-mode {
+  display: flex;
+  gap: 4px;
+}
+
+.lt-edit-mode button,
+.lt-edit-actions > button {
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #243140;
+  color: #f4f7fb;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.lt-edit-mode button.on { background: #3dd6c6; color: #06211e; }
+
+.lt-stage-wrap.editing .lt-stage-tools {
+  top: auto;
+  bottom: 8px;
+}
+
+.lt-wheel-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#lt-wheel {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  touch-action: none;
+  background: #111;
+}
+
+.lt-wheel-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lt-wheel-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.45);
+  background: #fff;
+}
 
 .lt-edit label {
   display: flex;
@@ -273,18 +336,20 @@ html.ipad-live #ipad-live {
 .lt-flash button.on { background: #e8a317; color: #1a1204; }
 
 .lt-scenes {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   min-height: 0;
 }
 
 .lt-scene {
-  display: flex;
-  flex-direction: column;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 42px;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
   border-radius: 10px;
   background: #16202b;
   touch-action: none;
@@ -294,15 +359,44 @@ html.ipad-live #ipad-live {
   width: 36px;
   height: 36px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   background: #243140;
   color: #fff;
   font-size: 16px;
 }
 
+.lt-scene .track {
+  position: relative;
+  height: 32px;
+  border-radius: 12px;
+  background: #243140;
+  overflow: hidden;
+}
+
+.lt-scene .fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: #3dd6c6;
+}
+
+.lt-scene .label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f4f7fb;
+  pointer-events: none;
+}
+
 .lt-scene .mix {
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
   color: #8b9bb0;
+  text-align: right;
 }
 
 .lt-side {

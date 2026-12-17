@@ -120,6 +120,7 @@ describe('라이브 터치 엔진 경로', () => {
 
   it('Blind 편집은 출력을 바꾸지 않는다', () => {
     dispatchCompanionCommand({ op: 'liveTouchFirePreset', presetId: 'A1' });
+    useSessionStore.getState().liveTouchTick(Date.now() + 8000);
     const before = useSessionStore.getState().getOutput();
     dispatchCompanionCommand({ op: 'liveTouchSetLock', value: false });
     dispatchCompanionCommand({
@@ -135,9 +136,45 @@ describe('라이브 터치 엔진 경로', () => {
       b: 255,
     });
     const after = useSessionStore.getState().getOutput();
-    const beforeB = before.find((v) => v.fixtureId === 'fx-wash-1' && v.kind === 'color' && v.channel === 3);
-    const afterB = after.find((v) => v.fixtureId === 'fx-wash-1' && v.kind === 'color' && v.channel === 3);
-    expect(afterB?.value).toBe(beforeB?.value);
+    const wash = (values: typeof before, kind: 'color', channel: number) =>
+      values.find((v) => v.fixtureId === 'fx-wash-1' && v.kind === kind && v.channel === channel)?.value;
+    expect(wash(after, 'color', 1)).toBe(wash(before, 'color', 1));
+    expect(wash(after, 'color', 2)).toBe(wash(before, 'color', 2));
+    expect(wash(after, 'color', 3)).toBe(wash(before, 'color', 3));
+    expect(wash(after, 'color', 1)).not.toBe(0);
+    const draftR = useSessionStore
+      .getState()
+      .liveTouch.draft?.values.find(
+        (v) => v.fixtureId === 'fx-wash-1' && v.kind === 'color' && v.channel === 1,
+      )?.value;
+    expect(draftR).toBe(0);
+  });
+
+  it('라이브 편집에서 고른 색은 선택한 조명 출력에 바로 들어간다', () => {
+    dispatchCompanionCommand({ op: 'liveTouchFirePreset', presetId: 'A1' });
+    useSessionStore.getState().liveTouchTick(Date.now() + 8000);
+    dispatchCompanionCommand({ op: 'liveTouchSetLock', value: false });
+    dispatchCompanionCommand({ op: 'liveTouchBeginEdit', presetId: 'A1' });
+    dispatchCompanionCommand({ op: 'liveTouchSetEditMode', value: 1 });
+    dispatchCompanionCommand({ op: 'liveTouchSelectFixture', fixtureId: 'fx-wash-1' });
+    dispatchCompanionCommand({
+      op: 'liveTouchPatchDraft',
+      fixtureId: 'fx-wash-1',
+      r: 0,
+      g: 0,
+      b: 255,
+    });
+    useSessionStore.getState().liveTouchTick(Date.now() + 8000);
+    const out = useSessionStore.getState().getOutput();
+    const b = out.find(
+      (v) => v.fixtureId === 'fx-wash-1' && v.kind === 'color' && v.channel === 3,
+    )?.value;
+    const r = out.find(
+      (v) => v.fixtureId === 'fx-wash-1' && v.kind === 'color' && v.channel === 1,
+    )?.value;
+    expect(r).toBe(0);
+    expect(b).toBe(255);
+    expect(useSessionStore.getState().liveTouch.selectedFixtureId).toBeTruthy();
   });
 
   it('원격 스냅샷에 채널 주소가 없다', () => {
@@ -158,6 +195,8 @@ describe('라이브 터치 엔진 경로', () => {
     expect(JSON.stringify(snap)).not.toMatch(/universe|"address"|channel/i);
     expect(snap.presets).toHaveLength(16);
     expect(snap.scenes).toHaveLength(4);
+    expect(snap.looks).toHaveLength(4);
+    expect(snap.looks.map((lk) => lk.kind).sort()).toEqual(['bar', 'moving', 'wash', 'wash']);
   });
 });
 

@@ -117,10 +117,18 @@ export function buildRemoteLiveView(state: SharedSyncState): Record<string, unkn
     const hasPanTilt = Boolean(
       fx.channels?.some((ch) => ch.role === 'pan' || ch.role === 'tilt'),
     );
+    const group = String(fx.group || '');
+    const kind = hasPanTilt
+      ? 'moving'
+      : /bar/i.test(group)
+        ? 'bar'
+        : /blinder/i.test(group)
+          ? 'blinder'
+          : 'wash';
     return {
       id: fx.id,
       name: fx.name,
-      kind: hasPanTilt ? 'moving' : 'wash',
+      kind,
       x: fx.position?.x ?? 0.5,
       y: fx.position?.y ?? 0.5,
       dimmer: 0.4,
@@ -132,8 +140,39 @@ export function buildRemoteLiveView(state: SharedSyncState): Record<string, unkn
       beam: fx.beamAngleDeg ?? 40,
       tracking: false,
       hasPanTilt,
+      group,
     };
   });
+  const looks = fixtures.map((fx) => ({
+    fixtureId: fx.id,
+    name: fx.name,
+    kind: fx.kind,
+    filter: fx.kind === 'bar' ? 'bar' : fx.kind === 'moving' ? 'moving' : 'wash',
+    typeLabel: fx.name,
+    x: fx.x,
+    y: fx.y,
+    dimmer: fx.dimmer,
+    r: fx.r,
+    g: fx.g,
+    b: fx.b,
+    w: 0,
+    a: 0,
+    pan: fx.pan,
+    tilt: fx.tilt,
+    zoom: 0.4,
+    strobe: 0,
+    beamAngleDeg: fx.beam,
+    hasPanTilt: fx.hasPanTilt,
+    gobo: false,
+    prism: false,
+    pixelCount: fx.kind === 'bar' ? 8 : 1,
+    pixels:
+      fx.kind === 'bar'
+        ? Array.from({ length: 8 }, () => ({ r: fx.r, g: fx.g, b: fx.b, brightness: fx.dimmer }))
+        : [],
+    lampCount: 1,
+    rotationDeg: fx.beam,
+  }));
   return {
     engaged: false,
     editLocked: true,
@@ -164,7 +203,10 @@ export function buildRemoteLiveView(state: SharedSyncState): Record<string, unkn
     sceneMix: [0, 0, 0, 0],
     trackingMaster: false,
     trackers: [],
-    fixtures,
+    fixtures: fixtures.map(({ group: _group, ...fx }) => fx),
+    looks,
+    widthM: 12,
+    depthM: 8,
     blackout: Boolean(state.blackout),
     hold: Boolean(state.hold),
     masterDimmer: state.masterDimmer,

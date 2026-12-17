@@ -8,8 +8,10 @@
 import type { ChannelValue, FixtureDef } from '../engine/types';
 import type { PatchFixture } from '../patch/types';
 import { classifyFixture } from '../stage/classify';
+import { buildFixtureLooks } from '../stage/look';
+import type { PatchSet } from '../patch/types';
 import { summarizePreset } from './looks';
-import type { LiveTouchRemoteSnapshot, LiveTouchState } from './types';
+import type { LiveTouchLook, LiveTouchRemoteSnapshot, LiveTouchState } from './types';
 
 function channelValue(
   values: ChannelValue[],
@@ -63,6 +65,39 @@ export function buildFixtureViews(opts: {
   });
 }
 
+function looksWithoutAddress(
+  patch: PatchSet,
+  values: ChannelValue[],
+): LiveTouchLook[] {
+  return buildFixtureLooks(patch, values).map((look) => ({
+    fixtureId: look.fixtureId,
+    name: look.name,
+    kind: look.kind,
+    filter: look.filter,
+    typeLabel: look.typeLabel,
+    x: look.x,
+    y: look.y,
+    dimmer: look.dimmer,
+    r: look.r,
+    g: look.g,
+    b: look.b,
+    w: look.w,
+    a: look.a,
+    pan: look.pan,
+    tilt: look.tilt,
+    zoom: look.zoom,
+    strobe: look.strobe,
+    beamAngleDeg: look.beamAngleDeg,
+    hasPanTilt: look.hasPanTilt,
+    gobo: look.gobo,
+    prism: look.prism,
+    pixelCount: look.pixelCount,
+    pixels: look.pixels,
+    lampCount: look.lampCount,
+    rotationDeg: look.rotationDeg,
+  }));
+}
+
 export function buildLiveTouchSnapshot(opts: {
   state: LiveTouchState;
   patchFixtures: PatchFixture[];
@@ -76,6 +111,9 @@ export function buildLiveTouchSnapshot(opts: {
   bpm: number;
   fps: number;
   artnetRunning: boolean;
+  widthM?: number;
+  depthM?: number;
+  patch?: PatchSet;
 }): LiveTouchRemoteSnapshot {
   const editingBlind =
     Boolean(opts.state.editingPresetId) && opts.state.editMode === 'blind' && opts.state.draft;
@@ -116,6 +154,17 @@ export function buildLiveTouchSnapshot(opts: {
       values,
       state: opts.state,
     }),
+    looks: looksWithoutAddress(
+      opts.patch ?? {
+        id: 'remote',
+        name: 'remote',
+        updatedAt: '',
+        fixtures: opts.patchFixtures,
+      },
+      values,
+    ),
+    widthM: opts.widthM && opts.widthM > 0 ? opts.widthM : 12,
+    depthM: opts.depthM && opts.depthM > 0 ? opts.depthM : 8,
     blackout: opts.blackout,
     hold: opts.hold,
     masterDimmer: opts.masterDimmer,

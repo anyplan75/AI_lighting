@@ -276,7 +276,7 @@ export function patchDraftChannel(
   const values = draft.values.map((v) => {
     if (v.fixtureId !== fixtureId) return v;
     const fx = fixtures.find((f) => f.id === fixtureId);
-    const label = fx?.channels.find((ch) => ch.offset === v.channel)?.label ?? '';
+    const label = (fx?.channels.find((ch) => ch.offset === v.channel)?.label ?? '').toUpperCase();
     let value = v.value;
     if (v.kind === 'color') {
       if (patch.r != null && label === 'R') value = patch.r;

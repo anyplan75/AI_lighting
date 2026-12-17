@@ -30,6 +30,35 @@ export interface LiveTouchFixtureView {
   hasPanTilt: boolean;
 }
 
+/** 원격 무대 렌더러가 읽는 룩. FixtureLook에서 주소를 뺀 값. */
+export interface LiveTouchLook {
+  fixtureId: string;
+  name: string;
+  kind: string;
+  filter: string;
+  typeLabel: string;
+  x: number;
+  y: number;
+  dimmer: number;
+  r: number;
+  g: number;
+  b: number;
+  w: number;
+  a: number;
+  pan: number;
+  tilt: number;
+  zoom: number;
+  strobe: number;
+  beamAngleDeg: number;
+  hasPanTilt: boolean;
+  gobo: boolean;
+  prism: boolean;
+  pixelCount: number;
+  pixels: Array<{ r: number; g: number; b: number; brightness: number }>;
+  lampCount: number;
+  rotationDeg: number;
+}
+
 export interface LiveTouchTracker {
   fixtureId: string;
   startX: number;
@@ -124,6 +153,10 @@ export interface LiveTouchRemoteSnapshot {
   editingPresetId: string | null;
   addingTracker: boolean;
   fixtures: LiveTouchFixtureView[];
+  /** 기존 2D 무대 렌더러용 룩. 유니버스·주소는 넣지 않는다. */
+  looks: LiveTouchLook[];
+  widthM: number;
+  depthM: number;
   blackout: boolean;
   hold: boolean;
   masterDimmer: number;

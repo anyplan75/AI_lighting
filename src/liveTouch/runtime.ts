@@ -98,6 +98,7 @@ export function beginEdit(state: LiveTouchState, presetId: string): LiveTouchSta
   if (state.editLocked) return state;
   const preset = state.presets.find((p) => p.id === presetId);
   if (!preset) return state;
+  const firstFixtureId = preset.values[0]?.fixtureId ?? null;
   return {
     ...state,
     editingPresetId: preset.id,
@@ -105,7 +106,7 @@ export function beginEdit(state: LiveTouchState, presetId: string): LiveTouchSta
       ...preset,
       values: preset.values.map((v) => ({ ...v })),
     },
-    selectedFixtureId: state.selectedFixtureId,
+    selectedFixtureId: state.selectedFixtureId ?? firstFixtureId,
   };
 }
 
