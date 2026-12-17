@@ -128,6 +128,10 @@ export function patchDraft(
     ...state,
     selectedFixtureId: fixtureId,
     draft: patchDraftChannel(state.draft, fixtureId, patch, fixtures),
+    editBeams:
+      patch.beam != null
+        ? { ...(state.editBeams || {}), [fixtureId]: Math.min(255, Math.max(0, Math.round(patch.beam))) }
+        : state.editBeams || {},
   };
 }
 

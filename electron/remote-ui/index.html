@@ -46,17 +46,16 @@
               <button type="button" id="lt-reset">초기화</button>
             </div>
             <div class="lt-edit-params">
-              <div class="lt-wheel-wrap">
-                <canvas id="lt-wheel" width="108" height="108" aria-label="컬러휠"></canvas>
-                <div class="lt-wheel-side">
-                  <span class="lt-wheel-swatch" id="lt-wheel-swatch"></span>
-                  <label>밝기 <input id="lt-val" type="range" min="0" max="100" value="100" /></label>
-                </div>
-              </div>
-              <label>각도 <input id="lt-pan" type="range" min="0" max="255" value="128" /></label>
-              <label>기울기 <input id="lt-tilt" type="range" min="0" max="255" value="128" /></label>
-              <label>빔 <input id="lt-beam" type="range" min="0" max="255" value="40" /></label>
+              <button type="button" id="lt-color" class="lt-color-btn">색상</button>
+              <label class="lt-fat">Pan <input id="lt-pan" type="range" min="0" max="255" value="128" /></label>
+              <label class="lt-fat">Tilt <input id="lt-tilt" type="range" min="0" max="255" value="128" /></label>
+              <label class="lt-fat">Zoom <input id="lt-beam" type="range" min="0" max="255" value="80" /></label>
             </div>
+          </div>
+          <div class="lt-color-pop" id="lt-color-pop" hidden>
+            <canvas id="lt-wheel" width="180" height="180" aria-label="컬러휠"></canvas>
+            <label class="lt-fat">밝기 <input id="lt-val" type="range" min="0" max="100" value="100" /></label>
+            <div class="lt-swatches" id="lt-swatches"></div>
           </div>
           <div class="lt-stage-tools">
             <button type="button" id="lt-track">추적 OFF</button>

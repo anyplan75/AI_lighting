@@ -120,6 +120,8 @@ export interface LiveTouchState {
   returnStartedAt: number | null;
   /** 추적 OFF 때 돌아갈 프리셋 Pan/Tilt */
   presetAims: Record<string, { pan: number; tilt: number }>;
+  /** 편집 중 줌. 패치에 줌 채널이 없어도 무대 빔 폭에 쓴다. */
+  editBeams: Record<string, number>;
 }
 
 /** 원격에 보내는 화면 요약. 채널·패치 없음. */
@@ -136,7 +138,7 @@ export interface LiveTouchRemoteSnapshot {
     fixtureSummary: string;
     tracking: boolean;
   }>;
-  scenes: Array<{ id: string; label: string; icon: string; mix: number }>;
+  scenes: Array<{ id: string; label: string; icon: string; mix: number; color: string }>;
   flashes: Array<{ id: string; label: string; held: boolean }>;
   sceneMix: [number, number, number, number];
   trackingMaster: boolean;

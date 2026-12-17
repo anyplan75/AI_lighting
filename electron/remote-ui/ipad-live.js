@@ -96,7 +96,9 @@
     const liveOn = snap.editMode !== 'blind';
     $('lt-edit-live').classList.toggle('on', liveOn);
     $('lt-edit-blind').classList.toggle('on', !liveOn);
+    if (!editing) $('lt-color-pop').hidden = true;
     if (editing && !wheelDrag) syncWheelFromFixture();
+    else updateColorButton();
   }
 
   const wheel = $('lt-wheel');
@@ -191,8 +193,16 @@
     wheelCtx.strokeStyle = '#fff';
     wheelCtx.lineWidth = 2;
     wheelCtx.stroke();
+    updateColorButton();
+  }
+
+  function updateColorButton() {
     const rgb = hsvToRgb(wheelHue, wheelSat, wheelVal);
-    $('lt-wheel-swatch').style.background = 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')';
+    const btn = $('lt-color');
+    if (!btn) return;
+    btn.style.background = 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')';
+    const luma = rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11;
+    btn.style.color = luma > 150 ? '#1a1204' : '#f8fafc';
   }
 
   function targetFixtureId() {
@@ -323,11 +333,15 @@
     else void send({ op: 'liveTouchResetPreset', presetId });
   }
 
-  function paintSceneBar(el, mix, label) {
+  function paintSceneCard(el, mix, label, color) {
     const pct = Math.round(Math.min(1, Math.max(0, mix)) * 100);
-    el.querySelector('.fill').style.width = pct + '%';
+    const fill = el.querySelector('.fill');
+    fill.style.height = pct + '%';
+    fill.style.background = color || '#e8a317';
+    fill.style.opacity = '0.45';
     el.querySelector('.mix').textContent = pct + '%';
     el.querySelector('.label').textContent = label;
+    el.classList.toggle('on', pct > 0);
   }
 
   function renderScenes() {
@@ -335,7 +349,7 @@
     if (sceneDragId) {
       (snap.scenes || []).forEach((scene) => {
         const el = wrap.querySelector('[data-scene="' + scene.id + '"]');
-        if (el && scene.id !== sceneDragId) paintSceneBar(el, scene.mix || 0, scene.label);
+        if (el && scene.id !== sceneDragId) paintSceneCard(el, scene.mix || 0, scene.label, scene.color);
       });
       return;
     }
@@ -345,28 +359,28 @@
       el.className = 'lt-scene';
       el.dataset.scene = scene.id;
       el.innerHTML =
-        '<button type="button" class="icon"></button><div class="track"><div class="fill"></div><div class="label"></div></div><div class="mix"></div>';
+        '<div class="fill"></div><button type="button" class="icon"></button><div class="label"></div><div class="mix"></div>';
       el.querySelector('.icon').textContent = scene.icon;
-      paintSceneBar(el, scene.mix || 0, scene.label);
+      paintSceneCard(el, scene.mix || 0, scene.label, scene.color);
       el.querySelector('.icon').addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         void send({ op: 'liveTouchToggleScene', sceneId: scene.id });
       });
-      let startX = 0;
+      let startY = 0;
       let startMix = scene.mix || 0;
       el.addEventListener('pointerdown', (e) => {
         if (e.target.closest('.icon')) return;
         el.setPointerCapture(e.pointerId);
-        startX = e.clientX;
+        startY = e.clientY;
         startMix = scene.mix || 0;
         sceneDragId = scene.id;
         pointers.set(e.pointerId, { kind: 'scene', id: scene.id });
       });
       el.addEventListener('pointermove', (e) => {
         if (!pointers.has(e.pointerId)) return;
-        const width = Math.max(40, el.querySelector('.track').getBoundingClientRect().width);
-        const mix = Math.min(1, Math.max(0, startMix + (e.clientX - startX) / width));
-        paintSceneBar(el, mix, scene.label);
+        const height = Math.max(40, el.getBoundingClientRect().height);
+        const mix = Math.min(1, Math.max(0, startMix + (startY - e.clientY) / height));
+        paintSceneCard(el, mix, scene.label, scene.color);
         void send({ op: 'liveTouchSceneMix', sceneId: scene.id, mix });
       });
       const endScene = (e) => {
@@ -475,6 +489,86 @@
     return best;
   }
 
+  function shortFixtureName(fx, list) {
+    const kind = fx.kind || (fx.hasPanTilt ? 'moving' : 'wash');
+    const same = list.filter((item) => (item.kind || (item.hasPanTilt ? 'moving' : 'wash')) === kind);
+    const n = Math.max(1, same.findIndex((item) => item.id === fx.id) + 1);
+    if (kind === 'moving') return 'Beam ' + n;
+    if (kind === 'wash') return 'Wash ' + n;
+    if (kind === 'bar') return 'Bar ' + n;
+    if (kind === 'blinder') return 'Blinder ' + n;
+    return (fx.name || 'Light').split(' ')[0] + ' ' + n;
+  }
+
+  function drawStageLabels(w, h) {
+    if (!lastPaint) return;
+    const st = lastPaint.stage;
+    ctx.save();
+    ctx.font = '12px "Apple SD Gothic Neo", sans-serif';
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+    ctx.textAlign = 'center';
+    ctx.fillText('무대 뒤 / 트러스', st.x + st.w / 2, Math.max(14, st.y - 6));
+    ctx.fillText('객석 방향', st.x + st.w / 2, Math.min(h - 6, st.y + st.h + 14));
+    ctx.restore();
+  }
+
+  function drawFixtureNames() {
+    const list = snap.fixtures || [];
+    ctx.save();
+    ctx.font = '11px "Apple SD Gothic Neo", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.92)';
+    for (const fx of list) {
+      const s = lastScreens.find((item) => item.id === fx.id);
+      if (!s) continue;
+      ctx.fillText(shortFixtureName(fx, list), s.x, s.y + s.r + 14);
+    }
+    ctx.restore();
+  }
+
+  function drawTrackers(w, h) {
+    const api = window.AiIpadStage;
+    if (!api || !api.remoteWorldToScreen || !lastPaint) return;
+    for (const tr of snap.trackers || []) {
+      if (!tr.enabled && !snap.trackingMaster && !snap.addingTracker) continue;
+      const start = api.remoteWorldToScreen(tr.startX, tr.startY, lastPaint.stage, lastPaint.camera, w, h);
+      const fixture = lastScreens.find((item) => item.id === tr.fixtureId);
+      if (fixture) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(61, 214, 198, 0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(fixture.x, fixture.y);
+        ctx.lineTo(start.x, start.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(start.x - 10, start.y);
+      ctx.lineTo(start.x + 10, start.y);
+      ctx.moveTo(start.x, start.y - 10);
+      ctx.lineTo(start.x, start.y + 10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(start.x, start.y, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.font = '11px "Apple SD Gothic Neo", sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'left';
+      ctx.fillText('추적 시작점', start.x + 12, start.y - 8);
+    }
+    if (snap.aimX != null && snap.aimY != null) {
+      const p = api.remoteWorldToScreen(snap.aimX, snap.aimY, lastPaint.stage, lastPaint.camera, w, h);
+      ctx.strokeStyle = 'rgba(248,250,252,0.7)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
   function draw() {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
@@ -487,31 +581,9 @@
         timeSec: performance.now() / 1000,
       });
       lastScreens = lastPaint.screens || [];
-      if (snap.aimX != null && snap.aimY != null && api.remoteWorldToScreen) {
-        const p = api.remoteWorldToScreen(
-          snap.aimX,
-          snap.aimY,
-          lastPaint.stage,
-          lastPaint.camera,
-          w,
-          h,
-        );
-        ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      for (const fx of snap.fixtures || []) {
-        if (!fx.tracking) continue;
-        const s = lastScreens.find((item) => item.id === fx.id);
-        if (!s) continue;
-        ctx.strokeStyle = '#3dd6c6';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r + 5, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      drawStageLabels(w, h);
+      drawFixtureNames();
+      drawTrackers(w, h);
     } else {
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = '#0b1016';
@@ -629,6 +701,42 @@
   $('lt-cancel').addEventListener('pointerdown', () => void send({ op: 'liveTouchCancelEdit' }));
   $('lt-reset').addEventListener('pointerdown', () => {
     if (snap && snap.editingPresetId) void send({ op: 'liveTouchResetPreset', presetId: snap.editingPresetId });
+  });
+  const SWATCHES = [
+    { label: '웜 3200K', r: 255, g: 177, b: 110 },
+    { label: '쿨 5600K', r: 214, g: 232, b: 255 },
+    { label: '앰버', r: 255, g: 160, b: 40 },
+    { label: '레드', r: 255, g: 40, b: 40 },
+    { label: '블루', r: 40, g: 80, b: 255 },
+    { label: '시안', r: 40, g: 220, b: 255 },
+    { label: '마젠타', r: 255, g: 40, b: 200 },
+    { label: '퍼플', r: 160, g: 60, b: 255 },
+    { label: '그린', r: 40, g: 220, b: 80 },
+    { label: '화이트', r: 255, g: 255, b: 255 },
+  ];
+  const swatchWrap = $('lt-swatches');
+  SWATCHES.forEach((sw) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = sw.label;
+    btn.style.background = 'rgb(' + sw.r + ',' + sw.g + ',' + sw.b + ')';
+    btn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const hsv = rgbToHsv(sw.r, sw.g, sw.b);
+      wheelHue = hsv.h;
+      wheelSat = hsv.s;
+      wheelVal = hsv.v;
+      $('lt-val').value = String(Math.round(wheelVal * 100));
+      drawWheel();
+      applyWheelColor();
+    });
+    swatchWrap.appendChild(btn);
+  });
+  $('lt-color').addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    const pop = $('lt-color-pop');
+    pop.hidden = !pop.hidden;
+    if (!pop.hidden) drawWheel();
   });
   ['lt-pan', 'lt-tilt', 'lt-beam'].forEach((id) => {
     $(id).addEventListener('input', () => {

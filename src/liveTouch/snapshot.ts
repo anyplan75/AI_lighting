@@ -65,6 +65,15 @@ export function buildFixtureViews(opts: {
   });
 }
 
+function sceneColor(values: ChannelValue[]): string {
+  const colors = values.filter((v) => v.kind === 'color');
+  const r = colors[0]?.value ?? 232;
+  const g = colors[1]?.value ?? 163;
+  const b = colors[2]?.value ?? 23;
+  const hex = (n: number) => Math.min(255, Math.max(0, Math.round(n))).toString(16).padStart(2, '0');
+  return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
 function looksWithoutAddress(
   patch: PatchSet,
   values: ChannelValue[],
@@ -128,6 +137,7 @@ export function buildLiveTouchSnapshot(opts: {
       label: scene.label,
       icon: scene.icon,
       mix: opts.state.sceneMix[i] ?? 0,
+      color: sceneColor(scene.values),
     })),
     flashes: opts.state.flashes.map((flash) => ({
       id: flash.id,
@@ -162,7 +172,10 @@ export function buildLiveTouchSnapshot(opts: {
         fixtures: opts.patchFixtures,
       },
       values,
-    ),
+    ).map((look) => {
+      const beam = opts.state.editingPresetId ? opts.state.editBeams?.[look.fixtureId] : undefined;
+      return beam == null ? look : { ...look, zoom: beam / 255 };
+    }),
     widthM: opts.widthM && opts.widthM > 0 ? opts.widthM : 12,
     depthM: opts.depthM && opts.depthM > 0 ? opts.depthM : 8,
     blackout: opts.blackout,

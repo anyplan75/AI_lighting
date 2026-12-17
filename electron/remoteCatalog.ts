@@ -189,10 +189,10 @@ export function buildRemoteLiveView(state: SharedSyncState): Record<string, unkn
       })),
     ),
     scenes: [
-      { id: 'scene-1', label: '입장', icon: '▶', mix: 0 },
-      { id: 'scene-2', label: '본행사', icon: '◆', mix: 0 },
-      { id: 'scene-3', label: '클라이맥스', icon: '★', mix: 0 },
-      { id: 'scene-4', label: '퇴장', icon: '◀', mix: 0 },
+      { id: 'scene-1', label: '입장', icon: '▶', mix: 0, color: '#ffc88c' },
+      { id: 'scene-2', label: '본행사', icon: '◆', mix: 0, color: '#ffa046' },
+      { id: 'scene-3', label: '클라이맥스', icon: '★', mix: 0, color: '#ff3c50' },
+      { id: 'scene-4', label: '퇴장', icon: '◀', mix: 0, color: '#788cc8' },
     ],
     flashes: [
       { id: 'flash-1', label: '블라인더', held: false },

@@ -197,6 +197,7 @@ export function createDefaultLiveTouch(
     xfStartedAt: 0,
     returnStartedAt: null,
     presetAims: {},
+    editBeams: {},
   };
 }
 
