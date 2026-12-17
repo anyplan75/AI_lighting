@@ -17,11 +17,14 @@ describe('camera', () => {
     expect(clampZoom(1.2)).toBe(1.2);
   });
 
-  it('무대 비율을 캔버스 안에 넣는다', () => {
+  it('무대가 캔버스 가로와 세로를 채운다', () => {
     const r = stageScreenRect(1000, 500, 12, 8);
-    expect(r.w / r.h).toBeCloseTo(12 / 8, 2);
+    expect(r.w).toBeGreaterThan(940);
+    expect(r.h).toBeGreaterThan(450);
     expect(r.x).toBeGreaterThanOrEqual(0);
     expect(r.y).toBeGreaterThanOrEqual(0);
+    expect(r.x + r.w).toBeLessThanOrEqual(1000);
+    expect(r.y + r.h).toBeLessThanOrEqual(500);
   });
 
   it('장비가 가운데 모이면 자동 맞춤이 화면 안으로 넣는다', () => {
@@ -52,11 +55,28 @@ describe('camera', () => {
     expect(after.y).toBeCloseTo(before.y, 5);
   });
 
-  it('장비가 많을수록 아이콘이 작아진다', () => {
-    const stage = stageScreenRect(900, 420, 12, 8);
+  it('장비가 많을수록 아이콘이 작아지되 타입을 알아볼 크기를 남긴다', () => {
+    const stage = stageScreenRect(1400, 480, 12, 8);
     const few = iconRadius(4, stage, 1);
     const many = iconRadius(48, stage, 1);
-    expect(many).toBeLessThanOrEqual(few);
-    expect(many).toBeGreaterThanOrEqual(9);
+    expect(few).toBeGreaterThanOrEqual(20);
+    expect(many).toBeLessThan(few);
+    expect(many).toBeGreaterThanOrEqual(15);
+  });
+
+  it('장비가 무대에 퍼져 있으면 맞춤이 전체 무대를 보여 준다', () => {
+    const stage = stageScreenRect(1400, 480, 12, 8);
+    const cam = fitCamera(
+      [
+        { x: 0.12, y: 0.2 },
+        { x: 0.88, y: 0.8 },
+      ],
+      stage,
+      1400,
+      480,
+    );
+    expect(cam.zoom).toBe(1);
+    expect(cam.panX).toBe(0);
+    expect(cam.panY).toBe(0);
   });
 });

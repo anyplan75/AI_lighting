@@ -147,7 +147,7 @@ export default function LiveView() {
       />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="h-[58%] min-h-0 shrink-0 overflow-hidden">
+        <div className="h-[70%] min-h-0 shrink-0 overflow-hidden">
           <LiveStageBand />
         </div>
 

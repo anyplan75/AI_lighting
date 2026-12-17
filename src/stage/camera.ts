@@ -12,23 +12,19 @@ export function clampZoom(z: number): number {
   return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
 }
 
-/** 무대 가로/세로(m)와 캔버스에 맞춰 0–1 무대를 넣을 화면 사각형 */
+/**
+ * Live 상단 밴드의 가로·세로를 채우는 무대 사각형.
+ * 무대 미터 비율로 레터박스를 만들지 않는다. 격자 칸 수는 widthM/depthM을 쓴다.
+ */
 export function stageScreenRect(
   canvasW: number,
   canvasH: number,
-  widthM: number,
-  depthM: number,
-  pad = 28,
+  _widthM: number,
+  _depthM: number,
+  pad = 16,
 ): StageWorldRect {
-  const aspect = Math.max(0.4, widthM) / Math.max(0.4, depthM);
-  const availW = Math.max(40, canvasW - pad * 2);
-  const availH = Math.max(40, canvasH - pad * 2);
-  let w = availW;
-  let h = w / aspect;
-  if (h > availH) {
-    h = availH;
-    w = h * aspect;
-  }
+  const w = Math.max(40, canvasW - pad * 2);
+  const h = Math.max(40, canvasH - pad * 2);
   return {
     x: (canvasW - w) / 2,
     y: (canvasH - h) / 2,
@@ -74,8 +70,8 @@ export function screenToWorld(
 }
 
 /**
- * 장비 위치와 무대 크기를 보고 아이콘이 겹치지 않게 맞춘다.
- * 반환 zoom=1 이 이 맞춤 상태다.
+ * 초기·자동 맞춤: 무대 전체가 캔버스 가로를 채운 상태를 100%로 둔다.
+ * 장비가 무대 한쪽에만 몰려 있을 때만 그쪽으로 조금 당긴다.
  */
 export function fitCamera(
   points: { x: number; y: number }[],
@@ -96,17 +92,28 @@ export function fitCamera(
     maxX = Math.max(maxX, p.x);
     maxY = Math.max(maxY, p.y);
   }
-  const spanX = Math.max(0.18, maxX - minX);
-  const spanY = Math.max(0.18, maxY - minY);
-  const margin = points.length > 24 ? 0.08 : 0.14;
-  const needX = (spanX + margin * 2) * stage.w;
-  const needY = (spanY + margin * 2) * stage.h;
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+  // 무대 대부분을 쓰면 전체를 보여 가로 밴드를 비우지 않는다.
+  if (spanX >= 0.55 || spanY >= 0.55 || points.length >= 12) {
+    return { zoom: 1, panX: 0, panY: 0 };
+  }
+  const margin = 0.16;
+  const needX = Math.max(0.28, spanX + margin * 2) * stage.w;
+  const needY = Math.max(0.28, spanY + margin * 2) * stage.h;
   const zoom = clampZoom(
-    Math.min((canvasW * 0.92) / needX, (canvasH * 0.92) / needY, 1.35),
+    Math.min((canvasW * 0.9) / needX, (canvasH * 0.9) / needY, 1.6),
   );
   const midX = (minX + maxX) / 2;
   const midY = (minY + maxY) / 2;
-  const fitted = worldToScreen(midX, midY, stage, { zoom, panX: 0, panY: 0 }, canvasW, canvasH);
+  const fitted = worldToScreen(
+    midX,
+    midY,
+    stage,
+    { zoom, panX: 0, panY: 0 },
+    canvasW,
+    canvasH,
+  );
   return {
     zoom,
     panX: canvasW / 2 - fitted.x,
@@ -135,14 +142,19 @@ export function zoomAt(
   };
 }
 
-/** 장비 수와 무대 픽셀 크기로 아이콘 반지름을 정한다 */
+/**
+ * 장비 수와 무대 픽셀 면적으로 아이콘 크기를 정한다.
+ * 4대는 크게, 50대 전후도 타입 윤곽이 보이게 최소 크기를 둔다.
+ */
 export function iconRadius(
   fixtureCount: number,
   stage: StageWorldRect,
   zoom: number,
 ): number {
-  const base = Math.min(stage.w, stage.h);
-  const density = Math.sqrt(Math.max(1, fixtureCount));
-  const raw = (base / (density * 5.4)) * Math.sqrt(zoom);
-  return Math.max(9, Math.min(28, raw));
+  const count = Math.max(1, fixtureCount);
+  const cell = Math.sqrt((stage.w * stage.h) / count);
+  const raw = cell * 0.4 * Math.sqrt(Math.max(0.6, zoom));
+  const minR = count <= 6 ? 20 : count <= 20 ? 16 : 15;
+  const maxR = count <= 6 ? 32 : count <= 20 ? 26 : 22;
+  return Math.max(minR, Math.min(maxR, raw));
 }

@@ -233,8 +233,8 @@ function drawHousing(
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
     ctx.stroke();
   } else if (look.kind === 'bar') {
-    const len = iconR * (1.6 + look.pixelCount * 0.28);
-    const h = iconR * 0.55;
+    const len = Math.max(iconR * 2.4, iconR * (1.8 + look.pixelCount * 0.36));
+    const h = Math.max(8, iconR * 0.72);
     ctx.fillStyle = '#151b24';
     ctx.strokeStyle = outline;
     ctx.lineWidth = selected ? 2.4 : 1.2;
