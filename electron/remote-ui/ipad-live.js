@@ -760,5 +760,11 @@
   if (token) $('lt-token').value = token;
   resizeCanvas();
   draw();
-  if (token) void connect().catch(() => setConn('연결 실패'));
+  if (token) {
+    $('lt-auth').hidden = true;
+    void connect().catch(() => {
+      $('lt-auth').hidden = false;
+      setConn('연결 실패');
+    });
+  }
 })();

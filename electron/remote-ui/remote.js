@@ -308,5 +308,8 @@
     if (dx > 0 && screen === 'manual') leaveManual();
   });
 
-  if (token) void connect();
+  if (token) {
+    el.auth.hidden = true;
+    void connect();
+  }
 })();
