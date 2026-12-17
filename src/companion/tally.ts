@@ -28,6 +28,18 @@ export interface TallyInput {
   artnetLastError?: string | null;
   outputMode?: string;
   companionPort?: number;
+  showFollow?: boolean;
+  showCurrentLabel?: string;
+  showNextLabel?: string;
+  showSongEnded?: boolean;
+  showCurrentIndex?: number;
+  showStandbyIndex?: number;
+  manualLive?: boolean;
+  manualR?: number;
+  manualG?: number;
+  manualB?: number;
+  manualPan?: number;
+  manualTilt?: number;
   now?: number;
 }
 
@@ -55,6 +67,18 @@ export function buildTally(input: TallyInput): CompanionTally {
     artnetLastError: input.artnetLastError ?? null,
     outputMode: input.outputMode ?? 'direct',
     companionPort: input.companionPort ?? 3920,
+    showFollow: Boolean(input.showFollow),
+    showCurrentLabel: input.showCurrentLabel ?? '시작 전',
+    showNextLabel: input.showNextLabel ?? '—',
+    showSongEnded: Boolean(input.showSongEnded),
+    showCurrentIndex: input.showCurrentIndex ?? -1,
+    showStandbyIndex: input.showStandbyIndex ?? 0,
+    manualLive: Boolean(input.manualLive),
+    manualR: input.manualR ?? 255,
+    manualG: input.manualG ?? 180,
+    manualB: input.manualB ?? 80,
+    manualPan: input.manualPan ?? 128,
+    manualTilt: input.manualTilt ?? 128,
     updatedAt: input.now ?? Date.now(),
   };
 }

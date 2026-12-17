@@ -10,6 +10,13 @@ import {
   serializeAnalysis,
   serializeCueTimeline,
 } from '../audio/jsonIo';
+import {
+  loadShowCueSheetLocal,
+  parseShowCueSheet,
+  saveShowCueSheetLocal,
+  serializeShowCueSheet,
+  SHOW_CUE_FILE,
+} from '../cues/showCueSheet';
 
 type Listener = (state: SharedSyncState) => void;
 
@@ -77,14 +84,31 @@ class SyncBridge {
         if (cuesRaw) {
           this.state.cueTimeline = parseCueTimelineJson(cuesRaw);
         }
+        const showRaw = await window.aiLighting.loadCuesJson?.(SHOW_CUE_FILE);
+        if (showRaw) {
+          const diskSheet = parseShowCueSheet(showRaw);
+          const remoteSheet = this.state.showCueSheet;
+          const remoteCount =
+            (remoteSheet?.items?.length ?? 0) + (remoteSheet?.songs?.length ?? 0);
+          const diskCount = diskSheet.items.length + diskSheet.songs.length;
+          // 실행 중에는 메인 스토어가 원본. 앱을 다시 켜 메인이 비었을 때만 디스크를 올린다.
+          if (remoteCount === 0 && diskCount > 0) {
+            this.state.showCueSheet = diskSheet;
+            void window.aiLighting.patchSharedState?.({
+              showCueSheet: diskSheet,
+            });
+          }
+        }
       } catch {
         /* ignore */
       }
     } else {
       const analysis = loadAnalysisLocal();
       const cues = loadCuesLocal();
+      const show = loadShowCueSheetLocal();
       if (analysis) this.state.analysis = analysis;
       if (cues) this.state.cueTimeline = cues;
+      if (show) this.state.showCueSheet = show;
       try {
         this.channel = new BroadcastChannel('ai-lighting-shared');
         this.channel.onmessage = (ev) => {
@@ -124,15 +148,28 @@ class SyncBridge {
 
     if (patch.analysis) {
       saveAnalysisLocal(patch.analysis);
-      void window.aiLighting?.saveAnalysisJson?.(
-        serializeAnalysis(patch.analysis),
-      );
+      if (typeof window !== 'undefined') {
+        void window.aiLighting?.saveAnalysisJson?.(
+          serializeAnalysis(patch.analysis),
+        );
+      }
     }
     if (patch.cueTimeline) {
       saveCuesLocal(patch.cueTimeline);
-      void window.aiLighting?.saveCuesJson?.(
-        serializeCueTimeline(patch.cueTimeline),
-      );
+      if (typeof window !== 'undefined') {
+        void window.aiLighting?.saveCuesJson?.(
+          serializeCueTimeline(patch.cueTimeline),
+        );
+      }
+    }
+    if (patch.showCueSheet) {
+      saveShowCueSheetLocal(patch.showCueSheet);
+      if (typeof window !== 'undefined') {
+        void window.aiLighting?.saveCuesJson?.(
+          serializeShowCueSheet(patch.showCueSheet),
+          SHOW_CUE_FILE,
+        );
+      }
     }
 
     if (typeof window !== 'undefined' && window.aiLighting?.patchSharedState) {

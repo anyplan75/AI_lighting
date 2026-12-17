@@ -50,6 +50,7 @@ export function useAudioEngine() {
   const setFftBands = useSessionStore((s) => s.setFftBands);
   const setPlaying = useSessionStore((s) => s.setPlaying);
   const tickCrossfade = useSessionStore((s) => s.tickCrossfade);
+  const markShowSongEnded = useSessionStore((s) => s.markShowSongEnded);
 
   useEffect(() => {
     const engine = new AudioPlaybackEngine();
@@ -115,6 +116,19 @@ export function useAudioEngine() {
         if (store.activeMode === 'reactive') {
           setFftBands(info.bands, info.level);
         }
+        // 곡 큐가 끝나면 자동으로 다음 큐에 가지 않고 진행을 기다린다.
+        const duration = store.analysis?.durationSec ?? engine.duration;
+        const item =
+          store.showCueSheet.items[store.showCueSheet.currentIndex] ?? null;
+        if (
+          item?.kind === 'song' &&
+          store.playing &&
+          !store.showCueSheet.songEnded &&
+          duration > 0 &&
+          info.currentTime >= duration - 0.08
+        ) {
+          markShowSongEnded();
+        }
       },
       {
         fft: activeMode === 'reactive',
@@ -133,6 +147,7 @@ export function useAudioEngine() {
     loopEnabled,
     loopSectionId,
     analysis,
+    markShowSongEnded,
   ]);
 
   useEffect(() => {

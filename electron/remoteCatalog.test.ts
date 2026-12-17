@@ -23,6 +23,16 @@ function baseState(partial: Partial<SharedSyncState> = {}): SharedSyncState {
     companionCommand: null,
     analysis: null,
     cueTimeline: null,
+    showCueSheet: {
+      version: 1,
+      items: [],
+      songs: [],
+      currentIndex: -1,
+      standbyIndex: 0,
+      songEnded: false,
+    },
+    manualLive: false,
+    manualOverrideValues: null,
     playheadSec: 0,
     playing: false,
     playbackRate: 1,
@@ -69,30 +79,33 @@ function baseState(partial: Partial<SharedSyncState> = {}): SharedSyncState {
 }
 
 describe('buildRemoteCatalog', () => {
-  it('섹션·프리셋 id/label만 노출하고 오버라이드 기본 목록을 준다', () => {
+  it('큐 이름과 오버라이드 라벨만 주고 채널·패치는 없다', () => {
     const catalog = buildRemoteCatalog(
       baseState({
-        analysis: {
-          sections: [
-            { id: 'sec-1', label: 'Verse' },
-            { id: 'sec-2', label: 'Chorus' },
+        showCueSheet: {
+          version: 1,
+          items: [
+            { id: 'c1', kind: 'fixed', label: '입장' },
+            { id: 'c2', kind: 'song', label: '오프닝 곡' },
           ],
+          songs: [],
+          currentIndex: 0,
+          standbyIndex: 1,
+          songEnded: false,
         },
       }),
     );
-    expect(catalog.sections).toEqual([
-      { id: 'sec-1', label: 'Verse' },
-      { id: 'sec-2', label: 'Chorus' },
+    expect(catalog.currentLabel).toBe('입장');
+    expect(catalog.nextLabel).toBe('오프닝 곡');
+    expect(catalog.cues).toEqual([
+      { id: 'c1', label: '입장', kind: 'fixed' },
+      { id: 'c2', label: '오프닝 곡', kind: 'song' },
     ]);
-    expect(catalog.presets[0]).toEqual({
-      id: 'worship-ballad',
-      label: '예배/발라드',
-    });
     expect(catalog.overrides).toEqual(DEFAULT_REMOTE_OVERRIDES);
-    expect(JSON.stringify(catalog)).not.toMatch(/dimmer|universe|channel/i);
+    expect(JSON.stringify(catalog)).not.toMatch(/dimmer|universe|channel|patch/i);
   });
 
-  it('analysis 없으면 빈 섹션', () => {
-    expect(buildRemoteCatalog(baseState()).sections).toEqual([]);
+  it('큐시트가 없으면 시작 전', () => {
+    expect(buildRemoteCatalog(baseState()).currentLabel).toBe('큐시트 없음');
   });
 });

@@ -1,5 +1,7 @@
 import type { AudioAnalysisResult, FftBands, ReactivePreset } from '../audio/types';
 import type { CueTimeline } from '../cues/types';
+import type { ShowCueSheetState } from '../cues/showCueSheet';
+import type { ChannelValue } from '../engine/types';
 import type { LiveMode } from '../engine/types';
 import type { Stage3SyncFields } from '../patch/storeFields';
 
@@ -22,6 +24,9 @@ export interface SharedSyncState extends Stage3SyncFields {
   companionCommand: Record<string, unknown> | null;
   analysis: AudioAnalysisResult | null;
   cueTimeline: CueTimeline | null;
+  showCueSheet: ShowCueSheetState;
+  manualLive: boolean;
+  manualOverrideValues: ChannelValue[] | null;
   playheadSec: number;
   playing: boolean;
   playbackRate: number;

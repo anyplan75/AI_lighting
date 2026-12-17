@@ -5,6 +5,7 @@ import { useExternalInputs } from '../hooks/useExternalInputs';
 import AudioLoaderPanel from './setup/AudioLoaderPanel';
 import SectionMarkersPanel from './setup/SectionMarkersPanel';
 import CueEditorPanel from './setup/CueEditorPanel';
+import ShowCueSheetPanel from './setup/ShowCueSheetPanel';
 import PresetTuningPanel from './setup/PresetTuningPanel';
 import StagePreviewCanvas from './setup/StagePreviewCanvas';
 import ArtNetProfilePanel from './setup/ArtNetProfilePanel';
@@ -161,6 +162,9 @@ export default function SetupView() {
               <>
                 <AudioLoaderPanel />
                 <SectionMarkersPanel />
+                <div className="xl:col-span-2">
+                  <ShowCueSheetPanel />
+                </div>
                 <div className="xl:col-span-2">
                   <CueEditorPanel />
                 </div>

@@ -53,6 +53,7 @@ declare global {
       saveAudioBuffer?: (
         fileName: string,
         data: ArrayBuffer,
+        storageKey?: string,
       ) => Promise<{ storageKey: string; fileName: string }>;
       loadAudioBuffer?: (
         storageKey: string,

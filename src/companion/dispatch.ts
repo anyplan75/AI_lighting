@@ -138,6 +138,40 @@ export function dispatchCompanionCommand(
         detail: `master=${useSessionStore.getState().masterDimmer.toFixed(3)}`,
       };
     }
+    case 'cueSheetGo': {
+      store.cueSheetGo();
+      const sheet = useSessionStore.getState().showCueSheet;
+      return { ok: true, detail: `go=${sheet.currentIndex}` };
+    }
+    case 'cueSheetNext': {
+      store.cueSheetNext();
+      return {
+        ok: true,
+        detail: `standby=${useSessionStore.getState().showCueSheet.standbyIndex}`,
+      };
+    }
+    case 'cueSheetPrev': {
+      store.cueSheetPrev();
+      return {
+        ok: true,
+        detail: `prev=${useSessionStore.getState().showCueSheet.currentIndex}`,
+      };
+    }
+    case 'setManualLive': {
+      const on = asBool(cmd.value, true);
+      store.setManualLive(on);
+      return { ok: true, detail: `manual=${on}` };
+    }
+    case 'setManualAdjust': {
+      store.setManualAdjust({
+        r: cmd.r,
+        g: cmd.g,
+        b: cmd.b,
+        pan: cmd.pan,
+        tilt: cmd.tilt,
+      });
+      return { ok: true, detail: 'manual-adjust' };
+    }
     default:
       return { ok: false, detail: 'unknown op' };
   }

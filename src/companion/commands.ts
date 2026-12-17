@@ -18,7 +18,12 @@ export type CompanionOp =
   | 'setMasterDimmer'
   | 'toggleSafeLook'
   | 'toggleBlackout'
-  | 'toggleHold';
+  | 'toggleHold'
+  | 'cueSheetGo'
+  | 'cueSheetNext'
+  | 'cueSheetPrev'
+  | 'setManualLive'
+  | 'setManualAdjust';
 
 export interface CompanionCommand {
   op: CompanionOp;
@@ -29,6 +34,12 @@ export interface CompanionCommand {
   presetId?: string;
   overrideId?: string | null;
   value?: boolean | number;
+  /** 수동 색·위치 0–255 */
+  r?: number;
+  g?: number;
+  b?: number;
+  pan?: number;
+  tilt?: number;
   /** 명령 출처 (단축키·REST·WS·OSC·페일오버) */
   source?: string;
   at?: number;
@@ -57,6 +68,18 @@ export interface CompanionTally {
   artnetLastError: string | null;
   outputMode: string;
   companionPort: number;
+  showFollow: boolean;
+  showCurrentLabel: string;
+  showNextLabel: string;
+  showSongEnded: boolean;
+  showCurrentIndex: number;
+  showStandbyIndex: number;
+  manualLive: boolean;
+  manualR: number;
+  manualG: number;
+  manualB: number;
+  manualPan: number;
+  manualTilt: number;
   updatedAt: number;
 }
 
@@ -69,6 +92,32 @@ export function modeFromCompanion(
   return null;
 }
 
+const ALLOWED_OPS: CompanionOp[] = [
+  'setMode',
+  'sectionJump',
+  'sectionLoop',
+  'tapTempo',
+  'setPreset',
+  'setOverride',
+  'setSafeLook',
+  'setBlackout',
+  'setHold',
+  'setMasterDimmer',
+  'toggleSafeLook',
+  'toggleBlackout',
+  'toggleHold',
+  'cueSheetGo',
+  'cueSheetNext',
+  'cueSheetPrev',
+  'setManualLive',
+  'setManualAdjust',
+];
+
+function asByte(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  return Math.min(255, Math.max(0, value));
+}
+
 export function parseCompanionCommand(
   raw: unknown,
 ): CompanionCommand | null {
@@ -76,22 +125,7 @@ export function parseCompanionCommand(
   const obj = raw as Record<string, unknown>;
   const op = obj.op;
   if (typeof op !== 'string') return null;
-  const allowed: CompanionOp[] = [
-    'setMode',
-    'sectionJump',
-    'sectionLoop',
-    'tapTempo',
-    'setPreset',
-    'setOverride',
-    'setSafeLook',
-    'setBlackout',
-    'setHold',
-    'setMasterDimmer',
-    'toggleSafeLook',
-    'toggleBlackout',
-    'toggleHold',
-  ];
-  if (!allowed.includes(op as CompanionOp)) return null;
+  if (!ALLOWED_OPS.includes(op as CompanionOp)) return null;
   return {
     op: op as CompanionOp,
     mode: obj.mode as CompanionCommand['mode'],
@@ -109,7 +143,22 @@ export function parseCompanionCommand(
       typeof obj.value === 'boolean' || typeof obj.value === 'number'
         ? obj.value
         : undefined,
+    r: asByte(obj.r),
+    g: asByte(obj.g),
+    b: asByte(obj.b),
+    pan: asByte(obj.pan),
+    tilt: asByte(obj.tilt),
     source: typeof obj.source === 'string' ? obj.source : undefined,
     at: typeof obj.at === 'number' ? obj.at : Date.now(),
   };
+}
+
+export function isLiveOnlyCompanionOp(op: CompanionOp): boolean {
+  return (
+    op === 'cueSheetGo' ||
+    op === 'cueSheetNext' ||
+    op === 'cueSheetPrev' ||
+    op === 'setManualLive' ||
+    op === 'setManualAdjust'
+  );
 }

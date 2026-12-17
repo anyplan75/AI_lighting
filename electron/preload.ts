@@ -45,6 +45,7 @@ export type AiLightingApi = {
   saveAudioBuffer: (
     fileName: string,
     data: ArrayBuffer,
+    storageKey?: string,
   ) => Promise<{ storageKey: string; fileName: string }>;
   loadAudioBuffer: (
     storageKey: string,
@@ -145,8 +146,8 @@ const api: AiLightingApi = {
   publishTallyHints: (patch) =>
     ipcRenderer.invoke('companion:publish-tally-hints', patch),
   getArtNetLastFrame: () => ipcRenderer.invoke('artnet:last-frame'),
-  saveAudioBuffer: (fileName, data) =>
-    ipcRenderer.invoke('audio:save-buffer', { fileName, data }),
+  saveAudioBuffer: (fileName, data, storageKey) =>
+    ipcRenderer.invoke('audio:save-buffer', { fileName, data, storageKey }),
   loadAudioBuffer: (storageKey) =>
     ipcRenderer.invoke('audio:load-buffer', storageKey),
   saveAnalysisJson: (json, fileName) =>
