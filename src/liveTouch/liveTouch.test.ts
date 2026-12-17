@@ -8,6 +8,7 @@ import { patchFixtureToDef } from '../patch/types';
 import { useSessionStore } from '../engine/sessionStore';
 import { parseCompanionCommand } from '../companion/commands';
 import { dispatchCompanionCommand } from '../companion/dispatch';
+import { buildFixtureLooks } from '../stage/look';
 import { aimToPanTilt } from './aim';
 import { createDefaultLiveTouch } from './defaults';
 import { composeLiveTouchLook, mixScenes } from './looks';
@@ -15,12 +16,68 @@ import { buildLiveTouchSnapshot } from './snapshot';
 
 const fixtures = DEFAULT_PATCH_SET.fixtures.map(patchFixtureToDef);
 
+/** 무대 그리기와 같이, 빛줄기 끝이 조명보다 오른쪽이면 양수. */
+function beamTipDx(beamAngleDeg: number): number {
+  const angle = ((beamAngleDeg - 90) * Math.PI) / 180;
+  return Math.cos(angle);
+}
+
 describe('라이브 터치 조준', () => {
   it('조명에서 목표점 방향으로 Pan/Tilt를 만든다', () => {
-    const a = aimToPanTilt(0.5, 0.2, 0.5, 0.8);
-    const b = aimToPanTilt(0.5, 0.2, 0.9, 0.2);
-    expect(a.tilt).toBeGreaterThan(b.tilt);
-    expect(b.pan).toBeGreaterThan(a.pan);
+    const down = aimToPanTilt(0.5, 0.2, 0.5, 0.8);
+    const near = aimToPanTilt(0.5, 0.2, 0.5, 0.22);
+    const right = aimToPanTilt(0.5, 0.2, 0.9, 0.5);
+    const left = aimToPanTilt(0.5, 0.2, 0.1, 0.5);
+    expect(down.tilt).toBeGreaterThan(near.tilt);
+    expect(down.pan).toBe(128);
+    expect(right.pan).toBeLessThan(128);
+    expect(left.pan).toBeGreaterThan(128);
+  });
+
+  it('오른쪽 목표 Pan은 무대에서 오른쪽 빛줄기, 왼쪽 목표는 왼쪽 빛줄기', () => {
+    const mover = DEFAULT_PATCH_SET.fixtures.find((fx) =>
+      fx.channels.some((ch) => ch.role === 'pan'),
+    )!;
+    const rightAim = aimToPanTilt(mover.position.x, mover.position.y, 0.9, 0.55);
+    const leftAim = aimToPanTilt(mover.position.x, mover.position.y, 0.1, 0.55);
+    const panCh = mover.channels.find((ch) => ch.role === 'pan')!;
+    const tiltCh = mover.channels.find((ch) => ch.role === 'tilt')!;
+    const rightLook = buildFixtureLooks(DEFAULT_PATCH_SET, [
+      {
+        fixtureId: mover.id,
+        channel: panCh.offset,
+        kind: 'pan',
+        value: rightAim.pan,
+        changedAt: 1,
+      },
+      {
+        fixtureId: mover.id,
+        channel: tiltCh.offset,
+        kind: 'tilt',
+        value: rightAim.tilt,
+        changedAt: 1,
+      },
+    ]).find((lk) => lk.fixtureId === mover.id)!;
+    const leftLook = buildFixtureLooks(DEFAULT_PATCH_SET, [
+      {
+        fixtureId: mover.id,
+        channel: panCh.offset,
+        kind: 'pan',
+        value: leftAim.pan,
+        changedAt: 1,
+      },
+      {
+        fixtureId: mover.id,
+        channel: tiltCh.offset,
+        kind: 'tilt',
+        value: leftAim.tilt,
+        changedAt: 1,
+      },
+    ]).find((lk) => lk.fixtureId === mover.id)!;
+    expect(beamTipDx(rightLook.beamAngleDeg)).toBeGreaterThan(0);
+    expect(beamTipDx(leftLook.beamAngleDeg)).toBeLessThan(0);
+    expect(rightLook.pan).toBe(rightAim.pan);
+    expect(leftLook.pan).toBe(leftAim.pan);
   });
 });
 
