@@ -9,7 +9,7 @@ import { getActivePatchSet } from '../patch/storeFields';
 import {
   fitCamera,
   iconRadius,
-  stageScreenRect,
+  layoutStage,
   zoomAt,
 } from './camera';
 import { STAGE_FILTERS } from './classify';
@@ -93,17 +93,19 @@ export default function LiveStageCanvas({
     if (!canvas) return;
     const looks = looksRef.current;
     const form = patchRef.current.stageForm;
-    const stage = stageScreenRect(
+    const layout = layoutStage(
       canvas.clientWidth,
       canvas.clientHeight,
       form.widthM,
       form.depthM,
+      looks.length,
     );
     const next = fitCamera(
       looks.map((l) => ({ x: l.x, y: l.y })),
-      stage,
+      layout.stage,
       canvas.clientWidth,
       canvas.clientHeight,
+      layout.extentPx,
     );
     camRef.current = next;
     fitCamRef.current = next;
@@ -186,19 +188,33 @@ export default function LiveStageCanvas({
       const key = `${patch.id}:${looks.length}:${snap.stageForm.widthM}x${snap.stageForm.depthM}:${w}x${h}`;
       if (fittedKey.current !== key && w > 8 && h > 8) {
         fittedKey.current = key;
-        const stage0 = stageScreenRect(w, h, snap.stageForm.widthM, snap.stageForm.depthM);
-        const fitted = fitCamera(
-          looks.map((l) => ({ x: l.x, y: l.y })),
-          stage0,
+        const layout0 = layoutStage(
           w,
           h,
+          snap.stageForm.widthM,
+          snap.stageForm.depthM,
+          looks.length,
+        );
+        const fitted = fitCamera(
+          looks.map((l) => ({ x: l.x, y: l.y })),
+          layout0.stage,
+          w,
+          h,
+          layout0.extentPx,
         );
         camRef.current = fitted;
         fitCamRef.current = fitted;
         setZoomPct((prev) => (prev === 100 ? prev : 100));
       }
 
-      const stage = stageScreenRect(w, h, snap.stageForm.widthM, snap.stageForm.depthM);
+      const layout = layoutStage(
+        w,
+        h,
+        snap.stageForm.widthM,
+        snap.stageForm.depthM,
+        looks.length,
+      );
+      const stage = layout.stage;
       const iconR = iconRadius(looks.length, stage, camRef.current.zoom);
       const frame = liveFrameBus.get();
       const timeSec = performance.now() / 1000 + frame.playheadSec * 0.001;

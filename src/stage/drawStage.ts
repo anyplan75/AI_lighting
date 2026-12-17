@@ -117,6 +117,26 @@ function beamLength(look: FixtureLook, iconR: number): number {
   return iconR * (3.2 + tilt * 5.4);
 }
 
+/** 빛줄기 끝이 캔버스 밖으로 나가지 않게 길이를 줄인다. */
+function clampRayLength(
+  x: number,
+  y: number,
+  angle: number,
+  len: number,
+  canvasW: number,
+  canvasH: number,
+  margin = 8,
+): number {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  let maxLen = len;
+  if (dx > 0.001) maxLen = Math.min(maxLen, (canvasW - margin - x) / dx);
+  if (dx < -0.001) maxLen = Math.min(maxLen, (margin - x) / dx);
+  if (dy > 0.001) maxLen = Math.min(maxLen, (canvasH - margin - y) / dy);
+  if (dy < -0.001) maxLen = Math.min(maxLen, (margin - y) / dy);
+  return Math.max(0, Math.min(len, maxLen));
+}
+
 function beamHalfWidth(look: FixtureLook, length: number): number {
   const zoom = look.kind === 'moving' ? 0.08 + look.zoom * 0.42 : 0.28;
   return Math.max(4, length * zoom);
@@ -130,10 +150,19 @@ function drawMovingBeam(
   iconR: number,
   bright: number,
   glow: number,
+  canvasW: number,
+  canvasH: number,
 ) {
   if (bright <= 0.02) return;
   const angle = ((look.beamAngleDeg - 90) * Math.PI) / 180;
-  const len = beamLength(look, iconR);
+  const len = clampRayLength(
+    x,
+    y,
+    angle,
+    beamLength(look, iconR),
+    canvasW,
+    canvasH,
+  );
   const half = beamHalfWidth(look, len);
   const tipX = x + Math.cos(angle) * len;
   const tipY = y + Math.sin(angle) * len;
@@ -358,6 +387,8 @@ function drawLaserFan(
   iconR: number,
   bright: number,
   glow: number,
+  canvasW: number,
+  canvasH: number,
 ) {
   if (bright <= 0.02) return;
   const base = ((look.beamAngleDeg - 90) * Math.PI) / 180;
@@ -368,9 +399,11 @@ function drawLaserFan(
   ctx.lineWidth = 1.2;
   for (let i = 0; i < 7; i++) {
     const t = -spread + (spread * 2 * i) / 6;
+    const angle = base + t;
+    const ray = clampRayLength(x, y, angle, len, canvasW, canvasH);
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(base + t) * len, y + Math.sin(base + t) * len);
+    ctx.lineTo(x + Math.cos(angle) * ray, y + Math.sin(angle) * ray);
     ctx.stroke();
   }
   ctx.restore();
@@ -467,7 +500,7 @@ export function drawStage(input: DrawStageInput): ScreenFixture[] {
         : 1;
     const bright = look.dimmer * gate;
     if (look.kind === 'moving') {
-      drawMovingBeam(ctx, p.x, p.y, look, input.iconR, bright, glow);
+      drawMovingBeam(ctx, p.x, p.y, look, input.iconR, bright, glow, canvasW, canvasH);
     } else if (look.kind === 'wash' || look.kind === 'generic' || look.kind === 'strobe') {
       drawWashGlow(ctx, p.x, p.y, look, input.iconR, bright, glow);
     } else if (look.kind === 'bar') {
@@ -475,7 +508,7 @@ export function drawStage(input: DrawStageInput): ScreenFixture[] {
     } else if (look.kind === 'blinder') {
       drawWashGlow(ctx, p.x, p.y, { ...look, r: 255, g: 190, b: 90 }, input.iconR, bright, glow);
     } else if (look.kind === 'laser') {
-      drawLaserFan(ctx, p.x, p.y, look, input.iconR, bright, glow);
+      drawLaserFan(ctx, p.x, p.y, look, input.iconR, bright, glow, canvasW, canvasH);
     } else if (look.kind === 'fog') {
       drawFog(ctx, p.x, p.y, input.iconR, bright, input.timeSec, input.audioLevel);
     }

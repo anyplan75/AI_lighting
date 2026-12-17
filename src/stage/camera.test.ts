@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   clampZoom,
   fitCamera,
+  fixtureExtentPx,
   iconRadius,
+  layoutStage,
   stageScreenRect,
   worldToScreen,
   zoomAt,
@@ -78,5 +80,55 @@ describe('camera', () => {
     expect(cam.zoom).toBe(1);
     expect(cam.panX).toBe(0);
     expect(cam.panY).toBe(0);
+  });
+
+  it('맞춤은 아이콘과 빛줄기 여백까지 캔버스 안에 넣는다', () => {
+    const layout = layoutStage(1440, 498, 12, 8, 4);
+    expect(layout.stage.w).toBeGreaterThan(1440 * 0.78);
+    const points = [
+      { x: 0.22, y: 0.28 },
+      { x: 0.78, y: 0.28 },
+      { x: 0.5, y: 0.18 },
+      { x: 0.08, y: 0.72 },
+    ];
+    const cam = fitCamera(
+      points,
+      layout.stage,
+      1440,
+      498,
+      layout.extentPx,
+    );
+    for (const p of points) {
+      const s = worldToScreen(p.x, p.y, layout.stage, cam, 1440, 498);
+      expect(s.x - layout.extentPx).toBeGreaterThanOrEqual(8);
+      expect(s.x + layout.extentPx).toBeLessThanOrEqual(1432);
+      expect(s.y - layout.extentPx).toBeGreaterThanOrEqual(8);
+      expect(s.y + layout.extentPx).toBeLessThanOrEqual(490);
+    }
+    expect(fixtureExtentPx(layout.iconR)).toBeCloseTo(layout.extentPx, 5);
+  });
+
+  it('가장자리 장비도 42대 맞춤에서 잘리지 않는다', () => {
+    const layout = layoutStage(1440, 498, 12, 8, 42);
+    const points = [
+      { x: 0.04, y: 0.12 },
+      { x: 0.96, y: 0.12 },
+      { x: 0.05, y: 0.88 },
+      { x: 0.95, y: 0.9 },
+    ];
+    const cam = fitCamera(
+      points,
+      layout.stage,
+      1440,
+      498,
+      layout.extentPx,
+    );
+    for (const p of points) {
+      const s = worldToScreen(p.x, p.y, layout.stage, cam, 1440, 498);
+      expect(s.x - layout.extentPx).toBeGreaterThanOrEqual(8);
+      expect(s.x + layout.extentPx).toBeLessThanOrEqual(1432);
+      expect(s.y - layout.extentPx).toBeGreaterThanOrEqual(8);
+      expect(s.y + layout.extentPx).toBeLessThanOrEqual(490);
+    }
   });
 });
