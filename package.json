@@ -22,15 +22,21 @@
     "dist:mac": "npm run build && electron-builder --mac dmg dir",
     "dist:mas": "npm run build && electron-builder --mac mas --arm64 -c.appId=com.anyplan75.ailighting.remote",
     "dist:win": "npm run build && electron-builder --win nsis dir",
-    "mas:upload": "bash scripts/mas-deep-sign-and-upload.sh"
+    "mas:upload": "bash scripts/mas-deep-sign-and-upload.sh",
+    "mobile:sync": "npx cap sync ios",
+    "mobile:ios": "npm run mobile:sync && npx cap open ios",
+    "mobile:ios:testflight": "bash scripts/ios-testflight-upload.sh"
   },
   "dependencies": {
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.0",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",

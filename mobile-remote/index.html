@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0b0f14" />
+    <title>AI Lighting Remote</title>
+    <link rel="stylesheet" href="./remote.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="top">
+        <div>
+          <p class="eyebrow">AI Lighting</p>
+          <h1>Remote</h1>
+        </div>
+        <div id="conn" class="conn offline">찾는 중</div>
+      </header>
+
+      <section id="auth" class="card auth">
+        <p id="discover" class="discover">같은 Wi-Fi에서 Companion을 찾는 중…</p>
+        <label for="host">맥 Companion</label>
+        <input
+          id="host"
+          type="url"
+          inputmode="url"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="찾으면 자동으로 채워집니다"
+        />
+        <label for="token">Companion 토큰</label>
+        <input
+          id="token"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Setup → Companion 인증에서 복사"
+        />
+        <button type="button" id="connect" class="btn primary wide">연결</button>
+        <p class="hint">
+          맥과 같은 Wi-Fi · 토큰은 이 화면에서만 입력 · 가로에서는 라이브 연출 화면
+        </p>
+      </section>
+    </div>
+    <script src="./remote.js"></script>
+  </body>
+</html>

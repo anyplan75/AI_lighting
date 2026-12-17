@@ -17,6 +17,7 @@ import type { SharedSyncState } from './sharedStore';
 import { getSharedState, patchSharedState } from './sharedStore';
 import { parseCompanionCommand } from '../src/companion/commands';
 import { buildRemoteCatalog, buildRemoteLiveView, describeRemoteShow } from './remoteCatalog';
+import { originAllowed } from './companionOrigin';
 
 export type CompanionCommandPayload = Record<string, unknown>;
 
@@ -49,40 +50,6 @@ interface WsClient {
   socket: import('node:net').Socket;
   alive: boolean;
   authed: boolean;
-}
-
-const CORS_ALLOW_ORIGINS = new Set([
-  'http://127.0.0.1:5173',
-  'http://localhost:5173',
-  'http://127.0.0.1:4173',
-  'http://localhost:4173',
-  'null',
-]);
-
-function isPrivateLanHost(hostname: string): boolean {
-  if (hostname === '127.0.0.1' || hostname === 'localhost') return true;
-  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)) return true;
-  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(hostname)) return true;
-  const m = /^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(hostname);
-  if (m) {
-    const n = Number(m[1]);
-    return n >= 16 && n <= 31;
-  }
-  return false;
-}
-
-function originAllowed(origin: string | undefined): boolean {
-  if (!origin) return true; // curl·네이티브 클라(Origin 없음)
-  if (CORS_ALLOW_ORIGINS.has(origin)) return true;
-  try {
-    const u = new URL(origin);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-    // 로컬 Vite·같은 LAN에서 Companion 원격 UI/개발 서버
-    if (isPrivateLanHost(u.hostname)) return true;
-  } catch {
-    /* ignore */
-  }
-  return false;
 }
 
 function resolveRemoteUiRoot(): string | null {
