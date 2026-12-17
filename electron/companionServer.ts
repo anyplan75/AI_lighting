@@ -16,7 +16,7 @@ import type { ServerResponse, IncomingMessage } from 'node:http';
 import type { SharedSyncState } from './sharedStore';
 import { getSharedState, patchSharedState } from './sharedStore';
 import { parseCompanionCommand } from '../src/companion/commands';
-import { buildRemoteCatalog, describeRemoteShow } from './remoteCatalog';
+import { buildRemoteCatalog, buildRemoteLiveView, describeRemoteShow } from './remoteCatalog';
 
 export type CompanionCommandPayload = Record<string, unknown>;
 
@@ -277,6 +277,14 @@ function buildTally(
     failoverReason: state.failoverReason ?? null,
     failoverAction: state.failoverAction ?? null,
     artnetRunning: extras.artnetRunning,
+    fps: (() => {
+      const profiles = Array.isArray(state.artNetProfiles)
+        ? (state.artNetProfiles as Array<{ id?: string; fps?: number }>)
+        : [];
+      const active =
+        profiles.find((p) => p.id === state.activeArtNetProfileId) ?? profiles[0];
+      return typeof active?.fps === 'number' ? active.fps : 40;
+    })(),
     artnetFrames: extras.artnetFrames,
     artnetPackets: extras.artnetPackets,
     artnetLastError: extras.artnetLastError,
@@ -481,6 +489,11 @@ export function createCompanionServer(
 
     if (req.method === 'GET' && (pathName === '/api/remote' || pathName === '/api/remote-catalog')) {
       json(res, 200, buildRemoteCatalog(getSharedState()), origin);
+      return;
+    }
+
+    if (req.method === 'GET' && pathName === '/api/remote/live') {
+      json(res, 200, buildRemoteLiveView(getSharedState()), origin);
       return;
     }
 

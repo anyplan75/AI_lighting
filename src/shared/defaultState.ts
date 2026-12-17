@@ -2,6 +2,9 @@ import { DEFAULT_REACTIVE_PRESETS } from '../audio/presets';
 import { DEFAULT_CROSSFADE_SEC } from '../engine/crossfade';
 import { createDefaultStage3Fields } from '../patch/storeFields';
 import { createEmptyShowCueSheet } from '../cues/showCueSheet';
+import { createDefaultLiveTouch } from '../liveTouch/defaults';
+import { DEFAULT_PATCH_SET } from '../patch/defaultPatch';
+import { patchFixtureToDef } from '../patch/types';
 import type { SharedSyncState } from './types';
 
 export function createDefaultSharedState(): SharedSyncState {
@@ -26,6 +29,11 @@ export function createDefaultSharedState(): SharedSyncState {
     showCueSheet: createEmptyShowCueSheet(),
     manualLive: false,
     manualOverrideValues: null,
+    liveTouch: createDefaultLiveTouch(
+      DEFAULT_PATCH_SET.fixtures.map(patchFixtureToDef),
+      DEFAULT_PATCH_SET.fixtures,
+    ),
+    liveTouchSnapshot: null,
     playheadSec: 0,
     playing: false,
     playbackRate: 1,

@@ -172,6 +172,134 @@ export function dispatchCompanionCommand(
       });
       return { ok: true, detail: 'manual-adjust' };
     }
+    case 'liveTouchFirePreset': {
+      if (!cmd.presetId) return { ok: false, detail: 'presetId required' };
+      store.liveTouchFirePreset(cmd.presetId);
+      return { ok: true, detail: `live-preset=${cmd.presetId}` };
+    }
+    case 'liveTouchSetBank': {
+      if (cmd.bank !== 'A' && cmd.bank !== 'B') {
+        return { ok: false, detail: 'bank required' };
+      }
+      store.liveTouchSetBank(cmd.bank);
+      return { ok: true, detail: `bank=${cmd.bank}` };
+    }
+    case 'liveTouchSetLock': {
+      store.liveTouchSetLock(asBool(cmd.value, true));
+      return { ok: true, detail: `lock=${asBool(cmd.value, true)}` };
+    }
+    case 'liveTouchBeginEdit': {
+      if (!cmd.presetId) return { ok: false, detail: 'presetId required' };
+      store.liveTouchBeginEdit(cmd.presetId);
+      return { ok: true, detail: `edit=${cmd.presetId}` };
+    }
+    case 'liveTouchSetEditMode': {
+      const live = asBool(cmd.value, true);
+      store.liveTouchSetEditMode(live ? 'live' : 'blind');
+      return { ok: true, detail: `editMode=${live ? 'live' : 'blind'}` };
+    }
+    case 'liveTouchPatchDraft': {
+      if (!cmd.fixtureId) return { ok: false, detail: 'fixtureId required' };
+      store.liveTouchPatchDraft(cmd.fixtureId, {
+        r: cmd.r,
+        g: cmd.g,
+        b: cmd.b,
+        pan: cmd.pan,
+        tilt: cmd.tilt,
+        beam: cmd.beam,
+      });
+      return { ok: true, detail: 'draft' };
+    }
+    case 'liveTouchSaveEdit': {
+      store.liveTouchSaveEdit();
+      return { ok: true, detail: 'edit-saved' };
+    }
+    case 'liveTouchCancelEdit': {
+      store.liveTouchCancelEdit();
+      return { ok: true, detail: 'edit-cancel' };
+    }
+    case 'liveTouchResetPreset': {
+      if (!cmd.presetId) return { ok: false, detail: 'presetId required' };
+      store.liveTouchResetPreset(cmd.presetId);
+      return { ok: true, detail: `reset=${cmd.presetId}` };
+    }
+    case 'liveTouchSetTracking': {
+      store.liveTouchSetTracking(asBool(cmd.value, true));
+      return { ok: true, detail: `tracking=${asBool(cmd.value, true)}` };
+    }
+    case 'liveTouchTogglePresetTracking': {
+      if (!cmd.presetId) return { ok: false, detail: 'presetId required' };
+      store.liveTouchTogglePresetTracking(cmd.presetId);
+      return { ok: true, detail: `preset-tracking=${cmd.presetId}` };
+    }
+    case 'liveTouchSelectFixture': {
+      if (!cmd.fixtureId) return { ok: false, detail: 'fixtureId required' };
+      store.liveTouchSelectFixture(cmd.fixtureId);
+      return { ok: true, detail: `select=${cmd.fixtureId}` };
+    }
+    case 'liveTouchAddTracker': {
+      store.liveTouchAddTracker();
+      return { ok: true, detail: 'add-tracker' };
+    }
+    case 'liveTouchPlaceTracker': {
+      if (!cmd.fixtureId || cmd.x == null || cmd.y == null) {
+        return { ok: false, detail: 'fixture and point required' };
+      }
+      store.liveTouchPlaceTracker(cmd.fixtureId, cmd.x, cmd.y);
+      return { ok: true, detail: 'tracker-placed' };
+    }
+    case 'liveTouchAim': {
+      if (cmd.x == null || cmd.y == null) {
+        return { ok: false, detail: 'aim required' };
+      }
+      store.liveTouchAim(cmd.x, cmd.y);
+      return { ok: true, detail: 'aim' };
+    }
+    case 'liveTouchFlash': {
+      if (!cmd.flashId) return { ok: false, detail: 'flashId required' };
+      store.liveTouchFlash(cmd.flashId, Boolean(cmd.held));
+      return { ok: true, detail: `flash=${cmd.flashId}:${Boolean(cmd.held)}` };
+    }
+    case 'liveTouchSceneMix': {
+      if (!cmd.sceneId || cmd.mix == null) {
+        return { ok: false, detail: 'scene mix required' };
+      }
+      store.liveTouchSceneMix(cmd.sceneId, cmd.mix);
+      return { ok: true, detail: `mix=${cmd.sceneId}` };
+    }
+    case 'liveTouchToggleScene': {
+      if (!cmd.sceneId) return { ok: false, detail: 'sceneId required' };
+      store.liveTouchToggleScene(cmd.sceneId);
+      return { ok: true, detail: `scene=${cmd.sceneId}` };
+    }
+    case 'liveTouchFullWhite': {
+      store.liveTouchFullWhite(asBool(cmd.value, true));
+      return { ok: true, detail: `white=${asBool(cmd.value, true)}` };
+    }
+    case 'liveTouchAuto': {
+      store.liveTouchAuto(asBool(cmd.value, true));
+      return { ok: true, detail: `auto=${asBool(cmd.value, true)}` };
+    }
+    case 'liveTouchTempoMul': {
+      const mul = cmd.tempoMul === 0.5 || cmd.tempoMul === 2 ? cmd.tempoMul : 1;
+      store.liveTouchTempoMul(mul);
+      return { ok: true, detail: `tempo=${mul}` };
+    }
+    case 'liveTouchBeatSync': {
+      store.liveTouchBeatSync(asBool(cmd.value, true));
+      return { ok: true, detail: `beat=${asBool(cmd.value, true)}` };
+    }
+    case 'liveTouchClear': {
+      store.liveTouchClear();
+      return { ok: true, detail: 'clear' };
+    }
+    case 'liveTouchSetXf': {
+      if (typeof cmd.value !== 'number') {
+        return { ok: false, detail: 'xf required' };
+      }
+      store.liveTouchSetXf(cmd.value);
+      return { ok: true, detail: `xf=${cmd.value}` };
+    }
     default:
       return { ok: false, detail: 'unknown op' };
   }

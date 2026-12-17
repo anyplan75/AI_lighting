@@ -76,6 +76,105 @@ export function describeRemoteShow(state: SharedSyncState): {
   };
 }
 
+function asPatchFixtures(state: SharedSyncState): Array<{
+  id: string;
+  name: string;
+  position?: { x?: number; y?: number };
+  beamAngleDeg?: number;
+  group?: string;
+  channels?: Array<{ role?: string }>;
+}> {
+  const sets = Array.isArray(state.patchSets) ? state.patchSets : [];
+  const active =
+    sets.find(
+      (s) =>
+        s &&
+        typeof s === 'object' &&
+        (s as { id?: string }).id === state.activePatchSetId,
+    ) ?? sets[0];
+  const fixtures =
+    active && typeof active === 'object'
+      ? (active as { fixtures?: unknown }).fixtures
+      : [];
+  return Array.isArray(fixtures)
+    ? (fixtures as Array<{
+        id: string;
+        name: string;
+        position?: { x?: number; y?: number };
+        beamAngleDeg?: number;
+        group?: string;
+        channels?: Array<{ role?: string }>;
+      }>)
+    : [];
+}
+
+/** 아이패드 라이브 터치 화면용. 채널 주소는 넣지 않는다. */
+export function buildRemoteLiveView(state: SharedSyncState): Record<string, unknown> {
+  if (state.liveTouchSnapshot && typeof state.liveTouchSnapshot === 'object') {
+    return state.liveTouchSnapshot as Record<string, unknown>;
+  }
+  const fixtures = asPatchFixtures(state).map((fx) => {
+    const hasPanTilt = Boolean(
+      fx.channels?.some((ch) => ch.role === 'pan' || ch.role === 'tilt'),
+    );
+    return {
+      id: fx.id,
+      name: fx.name,
+      kind: hasPanTilt ? 'moving' : 'wash',
+      x: fx.position?.x ?? 0.5,
+      y: fx.position?.y ?? 0.5,
+      dimmer: 0.4,
+      r: 255,
+      g: 200,
+      b: 140,
+      pan: 128,
+      tilt: 128,
+      beam: fx.beamAngleDeg ?? 40,
+      tracking: false,
+      hasPanTilt,
+    };
+  });
+  return {
+    engaged: false,
+    editLocked: true,
+    bank: 'A',
+    presets: ['A', 'B'].flatMap((bank) =>
+      Array.from({ length: 8 }, (_, slot) => ({
+        id: `${bank}${slot + 1}`,
+        bank,
+        slot,
+        label: `${bank}${slot + 1}`,
+        colorSummary: '#e8a317',
+        fixtureSummary: '조명',
+        tracking: false,
+      })),
+    ),
+    scenes: [
+      { id: 'scene-1', label: '입장', icon: '▶', mix: 0 },
+      { id: 'scene-2', label: '본행사', icon: '◆', mix: 0 },
+      { id: 'scene-3', label: '클라이맥스', icon: '★', mix: 0 },
+      { id: 'scene-4', label: '퇴장', icon: '◀', mix: 0 },
+    ],
+    flashes: [
+      { id: 'flash-1', label: '블라인더', held: false },
+      { id: 'flash-2', label: '스트로브', held: false },
+      { id: 'flash-3', label: '펀치', held: false },
+      { id: 'flash-4', label: '화이트', held: false },
+    ],
+    sceneMix: [0, 0, 0, 0],
+    trackingMaster: false,
+    trackers: [],
+    fixtures,
+    blackout: Boolean(state.blackout),
+    hold: Boolean(state.hold),
+    masterDimmer: state.masterDimmer,
+    crossfadeSec: state.crossfadeSec,
+    bpm: state.bpm,
+    fps: 40,
+    artnetRunning: false,
+  };
+}
+
 export function buildRemoteCatalog(state: SharedSyncState): {
   cues: Array<RemoteLabel & { kind: string }>;
   overrides: RemoteLabel[];

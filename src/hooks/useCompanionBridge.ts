@@ -46,6 +46,7 @@ export function useCompanionBridge() {
         showCueSheet: s.showCueSheet,
         manualLive: s.manualLive,
         manualOverrideValues: s.manualOverrideValues,
+        liveTouch: s.liveTouch,
       });
       void syncBridge.patch({
         blackout: s.blackout,
@@ -63,6 +64,7 @@ export function useCompanionBridge() {
         playheadSec: s.playheadSec,
         manualLive: s.manualLive,
         manualOverrideValues: s.manualOverrideValues,
+        liveTouch: s.liveTouch,
       });
     };
 

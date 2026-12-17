@@ -10,8 +10,80 @@
     <meta name="theme-color" content="#0b0f14" />
     <title>AI Lighting · Remote</title>
     <link rel="stylesheet" href="./remote.css" />
+    <link rel="stylesheet" href="./ipad-live.css" />
   </head>
   <body>
+    <div id="ipad-live">
+      <header class="lt-bar">
+        <div>
+          <h1>AI Lighting · 라이브 연출</h1>
+          <p class="lt-meta"><span id="lt-artnet">Art-Net 대기</span> · <span id="lt-fps">FPS —</span> · <span id="lt-conn">연결 안 됨</span></p>
+        </div>
+        <button type="button" class="lt-lock" id="lt-lock">LOCK</button>
+        <div class="lt-emerg">
+          <button type="button" class="danger" id="lt-bo">BLACKOUT</button>
+          <button type="button" class="white" id="lt-white">전면 화이트</button>
+          <button type="button" class="hold" id="lt-hold">HOLD</button>
+          <button type="button" class="auto" id="lt-auto">AUTO</button>
+        </div>
+      </header>
+      <div class="lt-auth" id="lt-auth">
+        <label for="lt-token">Companion 토큰</label>
+        <input id="lt-token" type="password" autocomplete="off" />
+        <button type="button" id="lt-connect">연결</button>
+      </div>
+      <div class="lt-main">
+        <div class="lt-stage-wrap">
+          <canvas id="lt-canvas"></canvas>
+          <div class="lt-stage-tools">
+            <button type="button" id="lt-track">추적 OFF</button>
+            <button type="button" id="lt-add-track">추적 추가</button>
+          </div>
+          <div class="lt-edit" id="lt-edit">
+            <button type="button" id="lt-edit-mode">라이브 출력</button>
+            <label>R <input id="lt-r" type="range" min="0" max="255" value="255" /></label>
+            <label>G <input id="lt-g" type="range" min="0" max="255" value="180" /></label>
+            <label>B <input id="lt-b" type="range" min="0" max="255" value="80" /></label>
+            <label>각도 <input id="lt-pan" type="range" min="0" max="255" value="128" /></label>
+            <label>기울기 <input id="lt-tilt" type="range" min="0" max="255" value="128" /></label>
+            <label>빔 <input id="lt-beam" type="range" min="0" max="255" value="40" /></label>
+            <button type="button" id="lt-save">저장</button>
+            <button type="button" id="lt-cancel">취소</button>
+            <button type="button" id="lt-reset">초기화</button>
+          </div>
+        </div>
+        <aside class="lt-presets">
+          <div class="lt-bank">
+            <button type="button" data-bank="A" class="on">뱅크 A</button>
+            <button type="button" data-bank="B">뱅크 B</button>
+          </div>
+          <div class="lt-grid" id="lt-grid"></div>
+        </aside>
+      </div>
+      <footer class="lt-bottom">
+        <div class="lt-tap">
+          <button type="button" id="lt-tap">TAP</button>
+          <div>BPM <strong id="lt-bpm">120</strong></div>
+          <div class="lt-tempo">
+            <button type="button" data-tempo="0.5">0.5x</button>
+            <button type="button" data-tempo="1" class="on">1x</button>
+            <button type="button" data-tempo="2">2x</button>
+          </div>
+          <button type="button" id="lt-beat">박자 연동</button>
+        </div>
+        <div class="lt-flash" id="lt-flash"></div>
+        <div class="lt-scenes" id="lt-scenes"></div>
+        <div class="lt-side">
+          <label>XF <span id="lt-xf-label">0.5s</span>
+            <input id="lt-xf" type="range" min="0.5" max="3" step="0.1" value="0.5" />
+          </label>
+          <label>마스터 디머
+            <input id="lt-dim" type="range" min="0" max="100" value="100" />
+          </label>
+          <button type="button" id="lt-clear">CLEAR</button>
+        </div>
+      </footer>
+    </div>
     <div id="app" class="app">
       <header class="top">
         <div>
@@ -87,6 +159,7 @@
         <p class="hint swipe-hint">오른쪽으로 스와이프하면 순서 진행</p>
       </section>
     </div>
+    <script src="./ipad-live.js"></script>
     <script src="./remote.js"></script>
   </body>
 </html>

@@ -23,7 +23,31 @@ export type CompanionOp =
   | 'cueSheetNext'
   | 'cueSheetPrev'
   | 'setManualLive'
-  | 'setManualAdjust';
+  | 'setManualAdjust'
+  | 'liveTouchFirePreset'
+  | 'liveTouchSetBank'
+  | 'liveTouchSetLock'
+  | 'liveTouchBeginEdit'
+  | 'liveTouchSetEditMode'
+  | 'liveTouchPatchDraft'
+  | 'liveTouchSaveEdit'
+  | 'liveTouchCancelEdit'
+  | 'liveTouchResetPreset'
+  | 'liveTouchSetTracking'
+  | 'liveTouchTogglePresetTracking'
+  | 'liveTouchSelectFixture'
+  | 'liveTouchAddTracker'
+  | 'liveTouchPlaceTracker'
+  | 'liveTouchAim'
+  | 'liveTouchFlash'
+  | 'liveTouchSceneMix'
+  | 'liveTouchToggleScene'
+  | 'liveTouchFullWhite'
+  | 'liveTouchAuto'
+  | 'liveTouchTempoMul'
+  | 'liveTouchBeatSync'
+  | 'liveTouchClear'
+  | 'liveTouchSetXf';
 
 export interface CompanionCommand {
   op: CompanionOp;
@@ -40,6 +64,17 @@ export interface CompanionCommand {
   b?: number;
   pan?: number;
   tilt?: number;
+  /** 라이브 터치: 조명·좌표·혼합 */
+  fixtureId?: string;
+  x?: number;
+  y?: number;
+  bank?: 'A' | 'B';
+  mix?: number;
+  flashId?: string;
+  sceneId?: string;
+  held?: boolean;
+  beam?: number;
+  tempoMul?: number;
   /** 명령 출처 (단축키·REST·WS·OSC·페일오버) */
   source?: string;
   at?: number;
@@ -111,7 +146,36 @@ const ALLOWED_OPS: CompanionOp[] = [
   'cueSheetPrev',
   'setManualLive',
   'setManualAdjust',
+  'liveTouchFirePreset',
+  'liveTouchSetBank',
+  'liveTouchSetLock',
+  'liveTouchBeginEdit',
+  'liveTouchSetEditMode',
+  'liveTouchPatchDraft',
+  'liveTouchSaveEdit',
+  'liveTouchCancelEdit',
+  'liveTouchResetPreset',
+  'liveTouchSetTracking',
+  'liveTouchTogglePresetTracking',
+  'liveTouchSelectFixture',
+  'liveTouchAddTracker',
+  'liveTouchPlaceTracker',
+  'liveTouchAim',
+  'liveTouchFlash',
+  'liveTouchSceneMix',
+  'liveTouchToggleScene',
+  'liveTouchFullWhite',
+  'liveTouchAuto',
+  'liveTouchTempoMul',
+  'liveTouchBeatSync',
+  'liveTouchClear',
+  'liveTouchSetXf',
 ];
+
+function asUnit(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  return value;
+}
 
 function asByte(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
@@ -148,6 +212,16 @@ export function parseCompanionCommand(
     b: asByte(obj.b),
     pan: asByte(obj.pan),
     tilt: asByte(obj.tilt),
+    fixtureId: typeof obj.fixtureId === 'string' ? obj.fixtureId : undefined,
+    x: asUnit(obj.x),
+    y: asUnit(obj.y),
+    bank: obj.bank === 'A' || obj.bank === 'B' ? obj.bank : undefined,
+    mix: asUnit(obj.mix),
+    flashId: typeof obj.flashId === 'string' ? obj.flashId : undefined,
+    sceneId: typeof obj.sceneId === 'string' ? obj.sceneId : undefined,
+    held: typeof obj.held === 'boolean' ? obj.held : undefined,
+    beam: asByte(obj.beam),
+    tempoMul: asUnit(obj.tempoMul),
     source: typeof obj.source === 'string' ? obj.source : undefined,
     at: typeof obj.at === 'number' ? obj.at : Date.now(),
   };
@@ -159,6 +233,7 @@ export function isLiveOnlyCompanionOp(op: CompanionOp): boolean {
     op === 'cueSheetNext' ||
     op === 'cueSheetPrev' ||
     op === 'setManualLive' ||
-    op === 'setManualAdjust'
+    op === 'setManualAdjust' ||
+    op.startsWith('liveTouch')
   );
 }

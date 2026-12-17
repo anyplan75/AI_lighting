@@ -1,0 +1,127 @@
+/**
+ * Copyright (c) 2026 anyplan. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ */
+/**
+ * 원격 무대용 스냅샷. 위치·색·각도만 넣고 채널 주소는 빼다.
+ */
+import type { ChannelValue, FixtureDef } from '../engine/types';
+import type { PatchFixture } from '../patch/types';
+import { classifyFixture } from '../stage/classify';
+import { summarizePreset } from './looks';
+import type { LiveTouchRemoteSnapshot, LiveTouchState } from './types';
+
+function channelValue(
+  values: ChannelValue[],
+  fixtureId: string,
+  kind: ChannelValue['kind'],
+  label?: string,
+  fixtures?: FixtureDef[],
+): number | null {
+  const hits = values.filter((v) => v.fixtureId === fixtureId && v.kind === kind);
+  if (!hits.length) return null;
+  if (!label || !fixtures) return hits[0]!.value;
+  const fx = fixtures.find((f) => f.id === fixtureId);
+  const hit = hits.find((v) => fx?.channels.find((ch) => ch.offset === v.channel)?.label === label);
+  return hit?.value ?? hits[0]!.value;
+}
+
+export function buildFixtureViews(opts: {
+  patchFixtures: PatchFixture[];
+  fixtures: FixtureDef[];
+  values: ChannelValue[];
+  state: LiveTouchState;
+}): LiveTouchRemoteSnapshot['fixtures'] {
+  return opts.patchFixtures.map((fx) => {
+    const cls = classifyFixture(fx);
+    const dimRaw =
+      channelValue(opts.values, fx.id, 'dimmer') ??
+      channelValue(opts.values, fx.id, 'virtualDimmer') ??
+      0;
+    const r = channelValue(opts.values, fx.id, 'color', 'R', opts.fixtures) ?? 0;
+    const g = channelValue(opts.values, fx.id, 'color', 'G', opts.fixtures) ?? 0;
+    const b = channelValue(opts.values, fx.id, 'color', 'B', opts.fixtures) ?? 0;
+    const pan = channelValue(opts.values, fx.id, 'pan') ?? 128;
+    const tilt = channelValue(opts.values, fx.id, 'tilt') ?? 128;
+    const tracker = opts.state.trackers.find((t) => t.fixtureId === fx.id);
+    return {
+      id: fx.id,
+      name: fx.name,
+      kind: cls.kind,
+      x: fx.position.x,
+      y: fx.position.y,
+      dimmer: dimRaw / 255,
+      r,
+      g,
+      b,
+      pan,
+      tilt,
+      beam: fx.beamAngleDeg ?? 40,
+      tracking: Boolean(tracker?.enabled && opts.state.trackingMaster),
+      hasPanTilt: cls.hasPanTilt,
+    };
+  });
+}
+
+export function buildLiveTouchSnapshot(opts: {
+  state: LiveTouchState;
+  patchFixtures: PatchFixture[];
+  fixtures: FixtureDef[];
+  output: ChannelValue[];
+  preview?: ChannelValue[] | null;
+  blackout: boolean;
+  hold: boolean;
+  masterDimmer: number;
+  crossfadeSec: number;
+  bpm: number;
+  fps: number;
+  artnetRunning: boolean;
+}): LiveTouchRemoteSnapshot {
+  const editingBlind =
+    Boolean(opts.state.editingPresetId) && opts.state.editMode === 'blind' && opts.state.draft;
+  const values = editingBlind && opts.preview ? opts.preview : opts.output;
+  return {
+    engaged: opts.state.engaged,
+    editLocked: opts.state.editLocked,
+    bank: opts.state.bank,
+    presets: opts.state.presets.map(summarizePreset),
+    scenes: opts.state.scenes.map((scene, i) => ({
+      id: scene.id,
+      label: scene.label,
+      icon: scene.icon,
+      mix: opts.state.sceneMix[i] ?? 0,
+    })),
+    flashes: opts.state.flashes.map((flash) => ({
+      id: flash.id,
+      label: flash.label,
+      held: opts.state.heldFlashIds.includes(flash.id),
+    })),
+    sceneMix: [...opts.state.sceneMix] as [number, number, number, number],
+    trackingMaster: opts.state.trackingMaster,
+    trackers: opts.state.trackers.map((t) => ({ ...t })),
+    aimX: opts.state.aimX,
+    aimY: opts.state.aimY,
+    selectedFixtureId: opts.state.selectedFixtureId,
+    activePresetId: opts.state.activePresetId,
+    fullWhite: opts.state.fullWhite,
+    autoFollow: opts.state.autoFollow,
+    tempoMul: opts.state.tempoMul,
+    beatSync: opts.state.beatSync,
+    editMode: opts.state.editMode,
+    editingPresetId: opts.state.editingPresetId,
+    addingTracker: opts.state.addingTracker,
+    fixtures: buildFixtureViews({
+      patchFixtures: opts.patchFixtures,
+      fixtures: opts.fixtures,
+      values,
+      state: opts.state,
+    }),
+    blackout: opts.blackout,
+    hold: opts.hold,
+    masterDimmer: opts.masterDimmer,
+    crossfadeSec: opts.crossfadeSec,
+    bpm: opts.bpm,
+    fps: opts.fps,
+    artnetRunning: opts.artnetRunning,
+  };
+}
