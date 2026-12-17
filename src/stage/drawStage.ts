@@ -117,23 +117,33 @@ function beamLength(look: FixtureLook, iconR: number): number {
   return iconR * (3.2 + tilt * 5.4);
 }
 
-/** 빛줄기 끝이 캔버스 밖으로 나가지 않게 길이를 줄인다. */
-function clampRayLength(
+export interface StageClipRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 빛줄기 끝이 무대 사각형 밖으로 나가지 않게 길이를 줄인다. */
+export function clampRayLength(
   x: number,
   y: number,
   angle: number,
   len: number,
-  canvasW: number,
-  canvasH: number,
-  margin = 8,
+  bounds: StageClipRect,
+  margin = 4,
 ): number {
+  const left = bounds.x + margin;
+  const top = bounds.y + margin;
+  const right = bounds.x + bounds.w - margin;
+  const bottom = bounds.y + bounds.h - margin;
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
   let maxLen = len;
-  if (dx > 0.001) maxLen = Math.min(maxLen, (canvasW - margin - x) / dx);
-  if (dx < -0.001) maxLen = Math.min(maxLen, (margin - x) / dx);
-  if (dy > 0.001) maxLen = Math.min(maxLen, (canvasH - margin - y) / dy);
-  if (dy < -0.001) maxLen = Math.min(maxLen, (margin - y) / dy);
+  if (dx > 0.001) maxLen = Math.min(maxLen, (right - x) / dx);
+  if (dx < -0.001) maxLen = Math.min(maxLen, (left - x) / dx);
+  if (dy > 0.001) maxLen = Math.min(maxLen, (bottom - y) / dy);
+  if (dy < -0.001) maxLen = Math.min(maxLen, (top - y) / dy);
   return Math.max(0, Math.min(len, maxLen));
 }
 
@@ -150,19 +160,11 @@ function drawMovingBeam(
   iconR: number,
   bright: number,
   glow: number,
-  canvasW: number,
-  canvasH: number,
+  bounds: StageClipRect,
 ) {
   if (bright <= 0.02) return;
   const angle = ((look.beamAngleDeg - 90) * Math.PI) / 180;
-  const len = clampRayLength(
-    x,
-    y,
-    angle,
-    beamLength(look, iconR),
-    canvasW,
-    canvasH,
-  );
+  const len = clampRayLength(x, y, angle, beamLength(look, iconR), bounds);
   const half = beamHalfWidth(look, len);
   const tipX = x + Math.cos(angle) * len;
   const tipY = y + Math.sin(angle) * len;
@@ -387,8 +389,7 @@ function drawLaserFan(
   iconR: number,
   bright: number,
   glow: number,
-  canvasW: number,
-  canvasH: number,
+  bounds: StageClipRect,
 ) {
   if (bright <= 0.02) return;
   const base = ((look.beamAngleDeg - 90) * Math.PI) / 180;
@@ -400,7 +401,7 @@ function drawLaserFan(
   for (let i = 0; i < 7; i++) {
     const t = -spread + (spread * 2 * i) / 6;
     const angle = base + t;
-    const ray = clampRayLength(x, y, angle, len, canvasW, canvasH);
+    const ray = clampRayLength(x, y, angle, len, bounds);
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + Math.cos(angle) * ray, y + Math.sin(angle) * ray);
@@ -492,6 +493,10 @@ export function drawStage(input: DrawStageInput): ScreenFixture[] {
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  // 빛·레이저는 무대 사각형 안에서만 그린다. 캔버스 여백으로 새지 않게 자른다.
+  ctx.beginPath();
+  ctx.rect(stage.x, stage.y, stage.w, stage.h);
+  ctx.clip();
   for (const look of visible) {
     const p = worldToScreen(look.x, look.y, stage, camera, canvasW, canvasH);
     const gate =
@@ -500,7 +505,7 @@ export function drawStage(input: DrawStageInput): ScreenFixture[] {
         : 1;
     const bright = look.dimmer * gate;
     if (look.kind === 'moving') {
-      drawMovingBeam(ctx, p.x, p.y, look, input.iconR, bright, glow, canvasW, canvasH);
+      drawMovingBeam(ctx, p.x, p.y, look, input.iconR, bright, glow, stage);
     } else if (look.kind === 'wash' || look.kind === 'generic' || look.kind === 'strobe') {
       drawWashGlow(ctx, p.x, p.y, look, input.iconR, bright, glow);
     } else if (look.kind === 'bar') {
@@ -508,7 +513,7 @@ export function drawStage(input: DrawStageInput): ScreenFixture[] {
     } else if (look.kind === 'blinder') {
       drawWashGlow(ctx, p.x, p.y, { ...look, r: 255, g: 190, b: 90 }, input.iconR, bright, glow);
     } else if (look.kind === 'laser') {
-      drawLaserFan(ctx, p.x, p.y, look, input.iconR, bright, glow, canvasW, canvasH);
+      drawLaserFan(ctx, p.x, p.y, look, input.iconR, bright, glow, stage);
     } else if (look.kind === 'fog') {
       drawFog(ctx, p.x, p.y, input.iconR, bright, input.timeSec, input.audioLevel);
     }
