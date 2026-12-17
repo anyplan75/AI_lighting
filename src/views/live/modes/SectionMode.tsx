@@ -49,13 +49,13 @@ export default function SectionMode() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-3">
+    <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-hidden rounded-sm border border-stage-line bg-stage-panel/80 p-2">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-[10px] font-medium uppercase tracking-[0.24em] text-stage-accent">
             Section Live
           </p>
-          <h2 className="mt-0.5 font-display text-xl font-bold text-white">
+          <h2 className="mt-0.5 font-display text-base font-bold text-white">
             {active?.label ?? '구간 없음'}
           </h2>
         </div>

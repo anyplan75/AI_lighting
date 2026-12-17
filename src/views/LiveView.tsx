@@ -6,7 +6,10 @@ import { useEffect, useMemo, useState } from 'react';
 import ModeControl from '../components/ModeControl';
 import OverrideDock from '../components/OverrideDock';
 import LiveStatusBar from '../components/console/LiveStatusBar';
-import LiveStageColumn from '../components/console/LiveStageColumn';
+import {
+  LiveLookStrip,
+  LiveStageBand,
+} from '../components/console/LiveStageColumn';
 import LiveFaderColumn from '../components/console/LiveFaderColumn';
 import { useLightingStore } from '../engine/store';
 import { getActiveArtNetProfile } from '../patch/storeFields';
@@ -143,8 +146,12 @@ export default function LiveView() {
         onOpenSetup={openSetup}
       />
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,28%)_minmax(0,52%)_minmax(0,20%)] overflow-hidden">
-        <LiveStageColumn
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="h-[70%] min-h-0 shrink-0 overflow-hidden">
+          <LiveStageBand />
+        </div>
+
+        <LiveLookStrip
           activeMode={activeMode}
           crossfadeSec={crossfadeSec}
           crossfadeActive={!!crossfade}
@@ -155,18 +162,20 @@ export default function LiveView() {
           lookHint={lookHint}
         />
 
-        <main className="min-h-0 overflow-hidden p-2">
-          <ModeControl mode={activeMode} />
-        </main>
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(11rem,16%)] overflow-hidden">
+          <main className="min-h-0 overflow-hidden p-1.5">
+            <ModeControl mode={activeMode} />
+          </main>
 
-        <LiveFaderColumn
-          masterDimmer={masterDimmer}
-          crossfadeSec={crossfadeSec}
-          responseSpeed={responseSpeed}
-          onMaster={setMasterDimmer}
-          onCrossfade={setCrossfadeSec}
-          onResponse={setResponseSpeed}
-        />
+          <LiveFaderColumn
+            masterDimmer={masterDimmer}
+            crossfadeSec={crossfadeSec}
+            responseSpeed={responseSpeed}
+            onMaster={setMasterDimmer}
+            onCrossfade={setCrossfadeSec}
+            onResponse={setResponseSpeed}
+          />
+        </div>
       </div>
 
       <OverrideDock
