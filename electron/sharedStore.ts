@@ -41,6 +41,8 @@ export interface SharedSyncState {
   showCueSheet: unknown;
   manualLive: boolean;
   manualOverrideValues: unknown[] | null;
+  liveTouch?: unknown;
+  liveTouchSnapshot?: unknown;
   playheadSec: number;
   playing: boolean;
   playbackRate: number;
@@ -144,6 +146,8 @@ function createDefaultSharedState(): SharedSyncState {
     },
     manualLive: false,
     manualOverrideValues: null,
+    liveTouch: undefined,
+    liveTouchSnapshot: null,
     playheadSec: 0,
     playing: false,
     playbackRate: 1,

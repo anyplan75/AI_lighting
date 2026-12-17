@@ -43,6 +43,35 @@ import {
 } from './dummyData';
 import { mergeLayers, type LayerContribution } from './merge';
 import { applyMasterDimmer } from './masterDimmer';
+import { DEFAULT_PATCH_SET } from '../patch/defaultPatch';
+import { createDefaultLiveTouch, rebuildLiveTouchLooks } from '../liveTouch/defaults';
+import {
+  aimStage,
+  beginEdit,
+  cancelEdit,
+  clearImprov,
+  firePreset,
+  patchDraft,
+  placeTrackerStart,
+  refreshLook,
+  resetPreset,
+  saveEdit,
+  selectFixture,
+  setAutoFollow,
+  setBank,
+  setBeatSync,
+  setEditMode,
+  setFlash,
+  setFullWhite,
+  setLock,
+  setSceneMix,
+  setTempoMul,
+  setTrackingMaster,
+  startAddTracker,
+  togglePresetTracking,
+  toggleScene,
+} from '../liveTouch/runtime';
+import type { LiveTouchBank, LiveTouchEditMode, LiveTouchState, TempoMul } from '../liveTouch/types';
 import type {
   ChannelValue,
   FixtureDef,
@@ -152,6 +181,8 @@ export interface SessionStore {
   /** 패드 스와이프 수동. Override 레이어로 큐보다 위에 올린다. */
   manualLive: boolean;
   manualOverrideValues: ChannelValue[] | null;
+  /** 아이패드 라이브 터치. 켜지면 수동보다 먼저 Override로 쓴다. */
+  liveTouch: LiveTouchState;
   playheadSec: number;
   playing: boolean;
   playbackRate: number;
@@ -256,6 +287,35 @@ export interface SessionStore {
   markShowSongEnded: () => void;
   setManualLive: (on: boolean) => void;
   setManualAdjust: (adjust: ManualAdjust) => void;
+  liveTouchFirePreset: (presetId: string) => void;
+  liveTouchSetBank: (bank: LiveTouchBank) => void;
+  liveTouchSetLock: (locked: boolean) => void;
+  liveTouchBeginEdit: (presetId: string) => void;
+  liveTouchSetEditMode: (mode: LiveTouchEditMode) => void;
+  liveTouchPatchDraft: (
+    fixtureId: string,
+    patch: { r?: number; g?: number; b?: number; pan?: number; tilt?: number; beam?: number },
+  ) => void;
+  liveTouchSaveEdit: () => void;
+  liveTouchCancelEdit: () => void;
+  liveTouchResetPreset: (presetId: string) => void;
+  liveTouchSetTracking: (on: boolean) => void;
+  liveTouchTogglePresetTracking: (presetId: string) => void;
+  liveTouchSelectFixture: (fixtureId: string) => void;
+  liveTouchAddTracker: () => void;
+  liveTouchPlaceTracker: (fixtureId: string, x: number, y: number) => void;
+  liveTouchAim: (x: number, y: number) => void;
+  liveTouchFlash: (flashId: string, held: boolean) => void;
+  liveTouchSceneMix: (sceneId: string, mix: number) => void;
+  liveTouchToggleScene: (sceneId: string) => void;
+  liveTouchFullWhite: (on: boolean) => void;
+  liveTouchAuto: (on: boolean) => void;
+  liveTouchTempoMul: (mul: TempoMul) => void;
+  liveTouchBeatSync: (on: boolean) => void;
+  liveTouchClear: () => void;
+  liveTouchSetXf: (sec: number) => void;
+  liveTouchTick: (nowMs?: number) => void;
+  rebuildLiveTouchForPatch: () => void;
 
   getModeLayerValues: () => ChannelValue[];
   getOutput: () => ChannelValue[];
@@ -269,6 +329,8 @@ function buildLayers(state: {
   activeOverrideId: string | null;
   manualLive?: boolean;
   manualOverrideValues?: ChannelValue[] | null;
+  liveTouchOn?: boolean;
+  liveTouchValues?: ChannelValue[] | null;
   modeValues: ChannelValue[];
   overridePads: OverridePad[];
   safeLookValues: ChannelValue[];
@@ -277,13 +339,19 @@ function buildLayers(state: {
   const overridePad = state.overridePads.find(
     (p) => p.id === state.activeOverrideId,
   );
+  const liveOn =
+    Boolean(state.liveTouchOn) &&
+    Array.isArray(state.liveTouchValues) &&
+    (state.liveTouchValues?.length ?? 0) > 0;
   const manualOn =
     Boolean(state.manualLive) &&
     Array.isArray(state.manualOverrideValues) &&
     (state.manualOverrideValues?.length ?? 0) > 0;
-  const overrideValues = manualOn
-    ? (state.manualOverrideValues ?? [])
-    : (overridePad?.values ?? []);
+  const overrideValues = liveOn
+    ? (state.liveTouchValues ?? [])
+    : manualOn
+      ? (state.manualOverrideValues ?? [])
+      : (overridePad?.values ?? []);
 
   return [
     {
@@ -303,7 +371,7 @@ function buildLayers(state: {
     },
     {
       layer: 'override',
-      active: manualOn || Boolean(overridePad),
+      active: liveOn || manualOn || Boolean(overridePad),
       values: overrideValues,
     },
     {
@@ -401,6 +469,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   showCueSheet: createEmptyShowCueSheet(),
   manualLive: false,
   manualOverrideValues: null,
+  liveTouch: createDefaultLiveTouch(DUMMY_FIXTURES, DEFAULT_PATCH_SET.fixtures),
   playheadSec: 0,
   playing: false,
   playbackRate: 1,
@@ -552,6 +621,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       : get().fixtures;
     set({ activePatchSetId: id, fixtures });
     void syncBridge.patch({ activePatchSetId: id });
+    get().rebuildLiveTouchForPatch();
   },
 
   upsertPatchSet: (patchSet) => {
@@ -713,6 +783,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       modeTargetValues,
       activeOverrideId: null,
     });
+    get().rebuildLiveTouchForPatch();
 
     void syncBridge.patch({
       patchSets,
@@ -818,6 +889,10 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         shared.manualOverrideValues !== undefined
           ? shared.manualOverrideValues
           : get().manualOverrideValues,
+      liveTouch:
+        shared.liveTouch && Array.isArray(shared.liveTouch.presets)
+          ? shared.liveTouch
+          : get().liveTouch,
       playheadSec: shared.playheadSec,
       playing: shared.playing,
       playbackRate: shared.playbackRate,
@@ -1176,6 +1251,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         activeOverrideId: s.activeOverrideId,
         manualLive: s.manualLive,
         manualOverrideValues: s.manualOverrideValues,
+        liveTouchOn: s.liveTouch.engaged,
+        liveTouchValues: s.liveTouch.lookValues,
         modeValues: s.getModeLayerValues(),
         overridePads: s.overridePads,
         safeLookValues: s.safeLookValues,
@@ -1220,23 +1297,246 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   getOutput: () => {
     const s = get();
-    const modeValues = s.getModeLayerValues();
+    if (s.liveTouch.engaged) s.liveTouchTick();
+    const now = get();
+    const modeValues = now.getModeLayerValues();
     const merged = mergeLayers(
       buildLayers({
-        blackout: s.blackout,
-        safeLook: s.safeLook,
-        hold: s.hold,
-        heldValues: s.heldValues,
-        activeOverrideId: s.activeOverrideId,
-        manualLive: s.manualLive,
-        manualOverrideValues: s.manualOverrideValues,
+        blackout: now.blackout,
+        safeLook: now.safeLook,
+        hold: now.hold,
+        heldValues: now.heldValues,
+        activeOverrideId: now.activeOverrideId,
+        manualLive: now.manualLive,
+        manualOverrideValues: now.manualOverrideValues,
+        liveTouchOn: now.liveTouch.engaged,
+        liveTouchValues: now.liveTouch.lookValues,
         modeValues,
-        overridePads: s.overridePads,
-        safeLookValues: s.safeLookValues,
-        fixtures: s.fixtures,
+        overridePads: now.overridePads,
+        safeLookValues: now.safeLookValues,
+        fixtures: now.fixtures,
       }),
     );
-    return applyMasterDimmer(merged, s.masterDimmer);
+    return applyMasterDimmer(merged, now.masterDimmer);
+  },
+
+  liveTouchTick: (nowMs) => {
+    const s = get();
+    if (!s.liveTouch.engaged) return;
+    const patch = getActivePatchSet(s);
+    const next = refreshLook(
+      s.liveTouch,
+      s.fixtures,
+      patch.fixtures,
+      s.getModeLayerValues(),
+      s.bpm,
+      s.crossfadeSec,
+      nowMs ?? Date.now(),
+    );
+    set({ liveTouch: next });
+  },
+
+  rebuildLiveTouchForPatch: () => {
+    const s = get();
+    const patch = getActivePatchSet(s);
+    const liveTouch = rebuildLiveTouchLooks(s.liveTouch, s.fixtures, patch.fixtures);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+
+  liveTouchFirePreset: (presetId) => {
+    const s = get();
+    const patch = getActivePatchSet(s);
+    const liveTouch = firePreset(
+      s.liveTouch,
+      presetId,
+      s.getOutput(),
+      s.fixtures,
+      patch.fixtures,
+      s.bpm,
+      s.crossfadeSec,
+    );
+    set({ liveTouch, manualLive: false });
+    void syncBridge.patch({ liveTouch, manualLive: false });
+  },
+  liveTouchSetBank: (bank) => {
+    const liveTouch = setBank(get().liveTouch, bank);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchSetLock: (locked) => {
+    const liveTouch = setLock(get().liveTouch, locked);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchBeginEdit: (presetId) => {
+    const liveTouch = beginEdit(get().liveTouch, presetId);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchSetEditMode: (mode) => {
+    const liveTouch = setEditMode(get().liveTouch, mode);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchPatchDraft: (fixtureId, patch) => {
+    const s = get();
+    let liveTouch = patchDraft(s.liveTouch, fixtureId, patch, s.fixtures);
+    if (liveTouch.editMode === 'live') {
+      const active = getActivePatchSet(s);
+      liveTouch = refreshLook(
+        { ...liveTouch, engaged: true },
+        s.fixtures,
+        active.fixtures,
+        s.getModeLayerValues(),
+        s.bpm,
+        s.crossfadeSec,
+      );
+    }
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchSaveEdit: () => {
+    const liveTouch = saveEdit(get().liveTouch);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchCancelEdit: () => {
+    const liveTouch = cancelEdit(get().liveTouch);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchResetPreset: (presetId) => {
+    const s = get();
+    const liveTouch = resetPreset(s.liveTouch, presetId, s.fixtures);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchSetTracking: (on) => {
+    const liveTouch = setTrackingMaster(get().liveTouch, on);
+    set({ liveTouch });
+    get().liveTouchTick();
+    void syncBridge.patch({ liveTouch: get().liveTouch });
+  },
+  liveTouchTogglePresetTracking: (presetId) => {
+    const liveTouch = togglePresetTracking(get().liveTouch, presetId);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchSelectFixture: (fixtureId) => {
+    const liveTouch = selectFixture(get().liveTouch, fixtureId);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchAddTracker: () => {
+    const liveTouch = startAddTracker(get().liveTouch);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchPlaceTracker: (fixtureId, x, y) => {
+    const liveTouch = placeTrackerStart(get().liveTouch, fixtureId, x, y);
+    set({ liveTouch });
+    get().liveTouchTick();
+    void syncBridge.patch({ liveTouch: get().liveTouch });
+  },
+  liveTouchAim: (x, y) => {
+    const s = get();
+    const patch = getActivePatchSet(s);
+    const liveTouch = aimStage(
+      s.liveTouch,
+      x,
+      y,
+      s.fixtures,
+      patch.fixtures,
+      s.getModeLayerValues(),
+      s.bpm,
+      s.crossfadeSec,
+    );
+    set({ liveTouch, manualLive: false });
+    void syncBridge.patch({ liveTouch, manualLive: false });
+  },
+  liveTouchFlash: (flashId, held) => {
+    const s = get();
+    const patch = getActivePatchSet(s);
+    const liveTouch = setFlash(
+      s.liveTouch,
+      flashId,
+      held,
+      s.fixtures,
+      patch.fixtures,
+      s.getModeLayerValues(),
+      s.bpm,
+      s.crossfadeSec,
+    );
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchSceneMix: (sceneId, mix) => {
+    const s = get();
+    const patch = getActivePatchSet(s);
+    const liveTouch = setSceneMix(
+      s.liveTouch,
+      sceneId,
+      mix,
+      s.fixtures,
+      patch.fixtures,
+      s.getModeLayerValues(),
+      s.bpm,
+      s.crossfadeSec,
+    );
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchToggleScene: (sceneId) => {
+    const s = get();
+    const patch = getActivePatchSet(s);
+    const liveTouch = toggleScene(
+      s.liveTouch,
+      sceneId,
+      s.fixtures,
+      patch.fixtures,
+      s.getModeLayerValues(),
+      s.bpm,
+      s.crossfadeSec,
+    );
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchFullWhite: (on) => {
+    const liveTouch = setFullWhite(get().liveTouch, on);
+    set({ liveTouch });
+    get().liveTouchTick();
+    void syncBridge.patch({ liveTouch: get().liveTouch });
+  },
+  liveTouchAuto: (on) => {
+    const s = get();
+    if (s.hold) s.toggleHold();
+    if (s.blackout && on) s.toggleBlackout();
+    const liveTouch = setAutoFollow(get().liveTouch, on);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchTempoMul: (mul) => {
+    const liveTouch = setTempoMul(get().liveTouch, mul);
+    set({ liveTouch });
+    void syncBridge.patch({ liveTouch });
+  },
+  liveTouchBeatSync: (on) => {
+    const liveTouch = setBeatSync(get().liveTouch, on);
+    set({ liveTouch });
+    get().liveTouchTick();
+    void syncBridge.patch({ liveTouch: get().liveTouch });
+  },
+  liveTouchClear: () => {
+    const liveTouch = clearImprov(get().liveTouch);
+    set({ liveTouch });
+    get().liveTouchTick();
+    void syncBridge.patch({ liveTouch: get().liveTouch });
+  },
+  liveTouchSetXf: (sec) => {
+    const crossfadeSec = Math.min(3, Math.max(0.5, sec));
+    set({ crossfadeSec });
+    void syncBridge.patch({ crossfadeSec });
   },
 }));
 

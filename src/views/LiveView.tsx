@@ -20,6 +20,7 @@ import { useExternalInputs } from '../hooks/useExternalInputs';
 import { useCompanionBridge } from '../hooks/useCompanionBridge';
 import { useCompanionShortcuts } from '../hooks/useCompanionShortcuts';
 import { useFailoverWatch } from '../hooks/useFailoverWatch';
+import { useLiveTouchClock } from '../hooks/useLiveTouchClock';
 
 /** Live 콘솔 — 1화면 고정, 세팅·채널 주소 비노출. Store는 좁은 selector만. */
 export default function LiveView() {
@@ -29,6 +30,7 @@ export default function LiveView() {
   useCompanionBridge();
   useCompanionShortcuts();
   useFailoverWatch();
+  useLiveTouchClock();
 
   const activeMode = useLightingStore((s) => s.activeMode);
   const setMode = useLightingStore((s) => s.setMode);

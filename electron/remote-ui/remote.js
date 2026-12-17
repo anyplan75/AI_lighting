@@ -4,6 +4,7 @@
  * 스와이프: 수동 우선순위 조작. 타임라인·채널·패치 없음.
  */
 (function () {
+  if (document.documentElement.classList.contains('ipad-live')) return;
   const STORAGE_KEY = 'ailighting.companionToken';
 
   const el = {

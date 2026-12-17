@@ -4,6 +4,7 @@ import type { ShowCueSheetState } from '../cues/showCueSheet';
 import type { ChannelValue } from '../engine/types';
 import type { LiveMode } from '../engine/types';
 import type { Stage3SyncFields } from '../patch/storeFields';
+import type { LiveTouchRemoteSnapshot, LiveTouchState } from '../liveTouch/types';
 
 /** Live ↔ Setup 창이 IPC로 동기화하는 공유 상태 (blob URL 제외) */
 export interface SharedSyncState extends Stage3SyncFields {
@@ -27,6 +28,8 @@ export interface SharedSyncState extends Stage3SyncFields {
   showCueSheet: ShowCueSheetState;
   manualLive: boolean;
   manualOverrideValues: ChannelValue[] | null;
+  liveTouch: LiveTouchState;
+  liveTouchSnapshot: LiveTouchRemoteSnapshot | null;
   playheadSec: number;
   playing: boolean;
   playbackRate: number;
