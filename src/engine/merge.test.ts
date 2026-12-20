@@ -156,6 +156,58 @@ describe('레이어 우선순위', () => {
     ]);
     expect(out.find((v) => v.fixtureId === 'a')?.value).toBe(77);
   });
+
+  it('external(Art-Net 따라가기)은 Mode보다 위·Override보다 아래', () => {
+    const beatMode = mergeLayers([
+      {
+        layer: 'external',
+        active: true,
+        values: [dim('a', 220), pan('a', 40)],
+      },
+      {
+        layer: 'mode',
+        active: true,
+        values: [dim('a', 10), pan('a', 200)],
+      },
+    ]);
+    expect(beatMode.find((v) => v.kind === 'dimmer')?.value).toBe(220);
+    expect(beatMode.find((v) => v.kind === 'pan')?.value).toBe(40);
+
+    const loseToOverride = mergeLayers([
+      {
+        layer: 'override',
+        active: true,
+        values: [dim('a', 50)],
+      },
+      {
+        layer: 'external',
+        active: true,
+        values: [dim('a', 255)],
+      },
+      {
+        layer: 'mode',
+        active: true,
+        values: [dim('a', 10)],
+      },
+    ]);
+    expect(loseToOverride.find((v) => v.kind === 'dimmer')?.value).toBe(50);
+  });
+
+  it('Blackout은 external보다도 우선한다', () => {
+    const out = mergeLayers([
+      {
+        layer: 'blackout',
+        active: true,
+        values: [dim('a', 0)],
+      },
+      {
+        layer: 'external',
+        active: true,
+        values: [dim('a', 255)],
+      },
+    ]);
+    expect(out.find((v) => v.kind === 'dimmer')?.value).toBe(0);
+  });
 });
 
 describe('마스터 디머', () => {

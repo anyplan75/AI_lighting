@@ -92,9 +92,55 @@ declare global {
         address: string,
         args: Array<number | string>,
       ) => Promise<{ ok: boolean; detail: string }>;
+      setConsoleEndpoints?: (payload: {
+        titanBaseUrl?: string;
+        ma2Host?: string;
+        ma2TelnetPort?: number;
+        ma2OscPort?: number;
+      }) => Promise<{
+        titanBaseUrl: string;
+        ma2Host: string;
+        ma2TelnetPort: number;
+        ma2OscPort: number;
+      }>;
+      queryMa2Telnet?: (
+        lines: string[],
+        waitMs?: number,
+      ) => Promise<{ ok: boolean; detail: string; response: string }>;
+      ma2LoginAndRun?: (
+        commandLine?: string,
+      ) => Promise<{ ok: boolean; detail: string; response: string }>;
       drainOsc?: () => Promise<
         Array<{ address: string; args: unknown[]; at: number }>
       >;
+      drainMa2Osc?: () => Promise<
+        Array<{ address: string; args: unknown[]; at: number }>
+      >;
+      startArtNetRx?: (payload?: {
+        port?: number;
+        bindHost?: string;
+        sourceIp?: string | null;
+      }) => Promise<{
+        running: boolean;
+        stats: { packets: number; lastError: string | null };
+      }>;
+      stopArtNetRx?: () => Promise<{ running: boolean }>;
+      drainArtNetRx?: () => Promise<
+        Array<{
+          at: number;
+          from: string;
+          net: number;
+          subnet: number;
+          universe: number;
+          sequence: number;
+          data: number[];
+        }>
+      >;
+      getArtNetRxStats?: () => Promise<{
+        running: boolean;
+        packets: number;
+        lastError: string | null;
+      }>;
       savePatchJson?: (
         json: string,
         fileName?: string,

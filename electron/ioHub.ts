@@ -4,11 +4,19 @@
  */
 import net from 'node:net';
 import type { ArtNetSender, ArtNetProfileConfig } from './artnet';
+import {
+  createArtNetReceiver,
+  type ArtNetReceiver,
+  type ArtNetRxFrame,
+} from './artnetReceiver';
 import type { OscBridge } from './osc';
+import { ma2TelnetCommand } from './ma2TelnetSession';
 
 export interface IoHubConfig {
   artnet: ArtNetSender;
   osc: OscBridge;
+  /** 테스트용 주입. 없으면 내부 생성 */
+  artnetRx?: ArtNetReceiver;
 }
 
 export interface ConsoleEndpoints {
@@ -28,31 +36,27 @@ export function createIoHub(cfg: IoHubConfig) {
     ma2OscPort: Number(process.env.MA2_OSC_PORT || 8000),
   };
 
+  const artnetRx = cfg.artnetRx ?? createArtNetReceiver();
   const recentOsc: Array<{ address: string; args: unknown[]; at: number }> = [];
-  /** 직전 송출 프레임 — 채널 동일·주기 내 중복 IPC 스킵 */
-  const lastUniverse = new Map<number, Uint8Array>();
-  let lastSendAt = 0;
-  const MIN_FRAME_GAP_MS = 1000 / 40;
+  const recentMa2Osc: Array<{ address: string; args: unknown[]; at: number }> =
+    [];
 
   cfg.osc.onMessage((address, args) => {
-    recentOsc.push({ address, args, at: Date.now() });
+    const row = { address, args, at: Date.now() };
+    recentOsc.push(row);
     if (recentOsc.length > 50) recentOsc.shift();
-  });
-
-  function universeMapsEqual(
-    next: Map<number, Uint8Array>,
-    prev: Map<number, Uint8Array>,
-  ): boolean {
-    if (next.size !== prev.size) return false;
-    for (const [u, buf] of next) {
-      const old = prev.get(u);
-      if (!old || old.length !== buf.length) return false;
-      for (let i = 0; i < buf.length; i++) {
-        if (old[i] !== buf[i]) return false;
-      }
+    // MA2·gma2 피드백으로 보이는 주소만 따로 보관
+    const a = address.toLowerCase();
+    if (
+      a.startsWith('/gma2') ||
+      a.startsWith('/ma/') ||
+      a.includes('grandmaster') ||
+      a.includes('/cmd')
+    ) {
+      recentMa2Osc.push(row);
+      if (recentMa2Osc.length > 40) recentMa2Osc.shift();
     }
-    return true;
-  }
+  });
 
   return {
     setOutputMode(mode: typeof outputMode, target: typeof consoleTarget) {
@@ -68,6 +72,10 @@ export function createIoHub(cfg: IoHubConfig) {
       endpoints = { ...endpoints, ...next };
     },
 
+    getEndpoints(): ConsoleEndpoints {
+      return { ...endpoints };
+    },
+
     applyArtNetProfile(profile: ArtNetProfileConfig) {
       cfg.artnet.setProfile(profile);
     },
@@ -75,31 +83,16 @@ export function createIoHub(cfg: IoHubConfig) {
     /**
      * 렌더러가 만든 유니버스 맵을 출력 모드에 따라 송출.
      * universes: { [logicalUniverse]: number[] }
-     * 채널 변화 없거나 40FPS 주기 안 중복이면 UDP를 건너뛴다.
      */
     sendDmxFrame(universes: Record<string, number[]>) {
       const shouldArtNet =
         outputMode === 'direct' || outputMode === 'parallel';
       if (!shouldArtNet) return { sent: false, reason: 'console-only' as const };
 
-      const now = Date.now();
       const map = new Map<number, Uint8Array>();
       for (const [k, arr] of Object.entries(universes)) {
         map.set(Number(k), Uint8Array.from(arr));
       }
-
-      if (universeMapsEqual(map, lastUniverse)) {
-        return { sent: false, reason: 'unchanged' as const };
-      }
-      if (now - lastSendAt < MIN_FRAME_GAP_MS * 0.85) {
-        return { sent: false, reason: 'rate-limited' as const };
-      }
-
-      lastUniverse.clear();
-      for (const [u, buf] of map) {
-        lastUniverse.set(u, buf);
-      }
-      lastSendAt = now;
       cfg.artnet.sendFrame(map);
       return { sent: true as const, packets: map.size };
     },
@@ -157,6 +150,50 @@ export function createIoHub(cfg: IoHubConfig) {
       });
     },
 
+    /**
+     * Telnet으로 여러 줄을 보내고 응답을 모은다 (List Cue 등).
+     * Login 줄에 비밀번호가 있어도 로그에 찍지 않는다.
+     */
+    async queryMa2Telnet(
+      lines: string[],
+      waitMs = 900,
+    ): Promise<{ ok: boolean; detail: string; response: string }> {
+      if (outputMode === 'direct') {
+        return {
+          ok: false,
+          detail: 'direct mode — console skipped',
+          response: '',
+        };
+      }
+      return ma2TelnetCommand({
+        host: endpoints.ma2Host,
+        port: endpoints.ma2TelnetPort,
+        lines,
+        waitMs,
+      });
+    },
+
+    /** `.env`의 MA2_PASSWORD로 Login 후 한 줄 명령 */
+    async ma2LoginAndRun(
+      commandLine?: string,
+    ): Promise<{ ok: boolean; detail: string; response: string }> {
+      const password = process.env.MA2_PASSWORD || '';
+      const user = process.env.MA2_USER || 'administrator';
+      const lines: string[] = [];
+      if (password) {
+        lines.push(`Login ${user} ${password}`);
+      }
+      if (commandLine) lines.push(commandLine);
+      if (!lines.length) {
+        return {
+          ok: false,
+          detail: 'MA2_PASSWORD 없음 — .env에만 두세요',
+          response: '',
+        };
+      }
+      return this.queryMa2Telnet(lines);
+    },
+
     sendMa2Osc(address: string, args: Array<number | string>) {
       if (outputMode === 'direct') {
         return { ok: false, detail: 'direct mode' };
@@ -169,6 +206,34 @@ export function createIoHub(cfg: IoHubConfig) {
       const copy = [...recentOsc];
       recentOsc.length = 0;
       return copy;
+    },
+
+    drainMa2Osc() {
+      const copy = [...recentMa2Osc];
+      recentMa2Osc.length = 0;
+      return copy;
+    },
+
+    async startArtNetRx(opts?: {
+      port?: number;
+      bindHost?: string;
+      sourceIp?: string | null;
+    }) {
+      await artnetRx.start(opts);
+      return { running: artnetRx.running, stats: artnetRx.stats };
+    },
+
+    async stopArtNetRx() {
+      await artnetRx.stop();
+      return { running: artnetRx.running };
+    },
+
+    drainArtNetRx(): ArtNetRxFrame[] {
+      return artnetRx.drain();
+    },
+
+    getArtNetRxStats() {
+      return { running: artnetRx.running, ...artnetRx.stats };
     },
 
     getArtNetStats() {
