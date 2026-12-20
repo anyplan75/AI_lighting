@@ -350,7 +350,56 @@ app.whenReady().then(async () => {
     },
   );
 
+  ipcMain.handle(
+    'console:set-endpoints',
+    async (
+      _event,
+      payload: Partial<{
+        titanBaseUrl: string;
+        ma2Host: string;
+        ma2TelnetPort: number;
+        ma2OscPort: number;
+      }>,
+    ) => {
+      ioHub.setEndpoints(payload ?? {});
+      return ioHub.getEndpoints();
+    },
+  );
+
+  ipcMain.handle(
+    'console:ma2-query',
+    async (
+      _event,
+      payload: { lines: string[]; waitMs?: number },
+    ) => {
+      return ioHub.queryMa2Telnet(payload.lines ?? [], payload.waitMs);
+    },
+  );
+
+  ipcMain.handle(
+    'console:ma2-login-run',
+    async (_event, payload: { commandLine?: string }) => {
+      // 비밀번호는 main 환경변수만 사용 — 렌더러로 내려주지 않음
+      return ioHub.ma2LoginAndRun(payload?.commandLine);
+    },
+  );
+
   ipcMain.handle('osc:drain', async () => ioHub.drainRecentOsc());
+  ipcMain.handle('osc:drain-ma2', async () => ioHub.drainMa2Osc());
+
+  ipcMain.handle(
+    'artnet:rx-start',
+    async (
+      _event,
+      payload?: { port?: number; bindHost?: string; sourceIp?: string | null },
+    ) => {
+      return ioHub.startArtNetRx(payload);
+    },
+  );
+
+  ipcMain.handle('artnet:rx-stop', async () => ioHub.stopArtNetRx());
+  ipcMain.handle('artnet:rx-drain', async () => ioHub.drainArtNetRx());
+  ipcMain.handle('artnet:rx-stats', async () => ioHub.getArtNetRxStats());
 
   ipcMain.handle(
     'patch:save-json',

@@ -173,6 +173,14 @@ export interface SessionStore {
   ma2Profiles: Ma2OutputProfile[];
   activeMa2ProfileId: string;
   lastInputSummary: string;
+  /** Setup: Art-Net으로 MA2 라이브 따라가기 */
+  artNetFollowEnabled: boolean;
+  /** Art-Net 수신 소스 IP (비우면 전체). 비밀 아님 */
+  artNetFollowSourceIp: string;
+  /** external 레이어 채널 스냅샷 */
+  externalValues: ChannelValue[];
+  /** MA2 OSC/Telnet 상태 한 줄 */
+  ma2StatusSummary: string;
 
   analysis: AudioAnalysisResult | null;
   cueTimeline: CueTimeline | null;
@@ -227,6 +235,12 @@ export interface SessionStore {
   setActiveMa2Profile: (id: string) => void;
   upsertMa2Profile: (profile: Ma2OutputProfile) => void;
   setLastInputSummary: (summary: string) => void;
+  setArtNetFollowEnabled: (enabled: boolean) => void;
+  setArtNetFollowSourceIp: (ip: string) => void;
+  setExternalValues: (values: ChannelValue[]) => void;
+  setMa2StatusSummary: (summary: string) => void;
+  /** Setup Host → main ioHub.setEndpoints */
+  applyMa2Endpoints: () => void;
   persistPatchAndProfiles: () => void;
   setInventory: (db: InventoryDb) => void;
   setStageForm: (form: StageForm) => void;
@@ -331,6 +345,9 @@ function buildLayers(state: {
   manualOverrideValues?: ChannelValue[] | null;
   liveTouchOn?: boolean;
   liveTouchValues?: ChannelValue[] | null;
+  /** Art-Net/MA2 따라가기 — Override 아래 · Mode 위 */
+  artNetFollowEnabled?: boolean;
+  externalValues?: ChannelValue[] | null;
   modeValues: ChannelValue[];
   overridePads: OverridePad[];
   safeLookValues: ChannelValue[];
@@ -352,6 +369,10 @@ function buildLayers(state: {
     : manualOn
       ? (state.manualOverrideValues ?? [])
       : (overridePad?.values ?? []);
+  const externalOn =
+    Boolean(state.artNetFollowEnabled) &&
+    Array.isArray(state.externalValues) &&
+    (state.externalValues?.length ?? 0) > 0;
 
   return [
     {
@@ -373,6 +394,11 @@ function buildLayers(state: {
       layer: 'override',
       active: liveOn || manualOn || Boolean(overridePad),
       values: overrideValues,
+    },
+    {
+      layer: 'external',
+      active: externalOn,
+      values: state.externalValues ?? [],
     },
     {
       layer: 'mode',
@@ -463,6 +489,10 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   ma2Profiles: STAGE3_DEFAULTS.ma2Profiles,
   activeMa2ProfileId: STAGE3_DEFAULTS.activeMa2ProfileId,
   lastInputSummary: STAGE3_DEFAULTS.lastInputSummary,
+  artNetFollowEnabled: false,
+  artNetFollowSourceIp: '',
+  externalValues: [],
+  ma2StatusSummary: '—',
 
   analysis: null,
   cueTimeline: null,
@@ -680,11 +710,6 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     void syncBridge.patch({ titanProfiles });
   },
 
-  setActiveMa2Profile: (id) => {
-    set({ activeMa2ProfileId: id });
-    void syncBridge.patch({ activeMa2ProfileId: id });
-  },
-
   upsertMa2Profile: (profile) => {
     const ma2Profiles = [...get().ma2Profiles];
     const idx = ma2Profiles.findIndex((p) => p.id === profile.id);
@@ -692,6 +717,45 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     else ma2Profiles.push(profile);
     set({ ma2Profiles });
     void syncBridge.patch({ ma2Profiles });
+    // Setup Host/포트가 바뀌면 실제 Telnet·OSC 송신 대상도 같이 맞춘다.
+    get().applyMa2Endpoints();
+  },
+
+  setActiveMa2Profile: (id) => {
+    set({ activeMa2ProfileId: id });
+    void syncBridge.patch({ activeMa2ProfileId: id });
+    get().applyMa2Endpoints();
+  },
+
+  applyMa2Endpoints: () => {
+    const s = get();
+    const ma2 = s.ma2Profiles.find((p) => p.id === s.activeMa2ProfileId);
+    if (!ma2 || typeof window === 'undefined') return;
+    void window.aiLighting?.setConsoleEndpoints?.({
+      ma2Host: ma2.host,
+      ma2TelnetPort: ma2.telnetPort,
+      ma2OscPort: ma2.oscPort,
+    });
+  },
+
+  setArtNetFollowEnabled: (enabled) => {
+    set({
+      artNetFollowEnabled: enabled,
+      externalValues: enabled ? get().externalValues : [],
+    });
+  },
+
+  setArtNetFollowSourceIp: (ip) => {
+    set({ artNetFollowSourceIp: ip.trim() });
+  },
+
+  setExternalValues: (values) => {
+    set({ externalValues: values });
+  },
+
+  setMa2StatusSummary: (ma2StatusSummary) => {
+    if (get().ma2StatusSummary === ma2StatusSummary) return;
+    set({ ma2StatusSummary });
   },
 
   setLastInputSummary: (lastInputSummary) => {
@@ -1253,6 +1317,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         manualOverrideValues: s.manualOverrideValues,
         liveTouchOn: s.liveTouch.engaged,
         liveTouchValues: s.liveTouch.lookValues,
+        artNetFollowEnabled: s.artNetFollowEnabled,
+        externalValues: s.externalValues,
         modeValues: s.getModeLayerValues(),
         overridePads: s.overridePads,
         safeLookValues: s.safeLookValues,
@@ -1311,6 +1377,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         manualOverrideValues: now.manualOverrideValues,
         liveTouchOn: now.liveTouch.engaged,
         liveTouchValues: now.liveTouch.lookValues,
+        artNetFollowEnabled: now.artNetFollowEnabled,
+        externalValues: now.externalValues,
         modeValues,
         overridePads: now.overridePads,
         safeLookValues: now.safeLookValues,
@@ -1696,6 +1764,8 @@ export function computeOutput(params: {
   modeValues?: ChannelValue[];
   safeLookValues?: ChannelValue[];
   fixtures?: FixtureDef[];
+  artNetFollowEnabled?: boolean;
+  externalValues?: ChannelValue[];
 }): ChannelValue[] {
   const pads = params.overridePads ?? OVERRIDE_PADS;
   const modeValues =
@@ -1708,6 +1778,8 @@ export function computeOutput(params: {
       hold: params.hold,
       heldValues: params.heldValues,
       activeOverrideId: params.activeOverrideId,
+      artNetFollowEnabled: params.artNetFollowEnabled,
+      externalValues: params.externalValues,
       modeValues,
       overridePads: pads,
       safeLookValues: params.safeLookValues ?? SAFE_LOOK_VALUES,

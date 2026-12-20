@@ -3,6 +3,7 @@ import {
   buildArtDmxPacket,
   buildArtSyncPacket,
   clampFps,
+  parseArtDmxPacket,
 } from './artnetPacket';
 
 describe('Art-Net packets', () => {
@@ -38,5 +39,28 @@ describe('Art-Net packets', () => {
     expect(clampFps(10)).toBe(30);
     expect(clampFps(40)).toBe(40);
     expect(clampFps(100)).toBe(44);
+  });
+
+  it('ArtDmx를 만들고 다시 읽는다', () => {
+    const data = new Uint8Array(4);
+    data[0] = 10;
+    data[1] = 20;
+    const packet = buildArtDmxPacket({
+      sequence: 7,
+      net: 0,
+      subnet: 0,
+      universe: 1,
+      data,
+    });
+    const parsed = parseArtDmxPacket(packet);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.sequence).toBe(7);
+    expect(parsed!.universe).toBe(1);
+    expect(parsed!.data[0]).toBe(10);
+    expect(parsed!.data[1]).toBe(20);
+  });
+
+  it('잘못된 버퍼는 null', () => {
+    expect(parseArtDmxPacket(Buffer.from('hello'))).toBeNull();
   });
 });

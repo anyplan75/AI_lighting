@@ -17,6 +17,8 @@ export type LayerId =
   | 'safeLook'
   | 'hold'
   | 'override'
+  /** Art-Net/MA2 라이브 따라가기 — Override보다 아래, Mode보다 위 */
+  | 'external'
   | 'mode';
 
 /** 레이어 우선순위: 숫자가 작을수록 먼저 적용(최종 승자). */
@@ -25,7 +27,8 @@ export const LAYER_PRIORITY: Record<LayerId, number> = {
   safeLook: 1,
   hold: 2,
   override: 3,
-  mode: 4,
+  external: 4,
+  mode: 5,
 };
 
 export const CHANNEL_MERGE: Record<ChannelKind, MergeMode> = {

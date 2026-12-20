@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useArtNetFollow } from './hooks/useArtNetFollow';
 import { useArtNetOutput } from './hooks/useArtNetOutput';
 import LiveView from './views/LiveView';
 import SetupView from './views/SetupView';
@@ -15,6 +16,8 @@ function ArtNetOutputHost() {
     location.pathname === '' ||
     location.pathname === '/index.html';
   useArtNetOutput({ active: isLive });
+  // 따라가기 설정은 Setup에만 두고, 수신·엔진 반영은 앱 전역에서 동작
+  useArtNetFollow();
   return null;
 }
 
