@@ -18,6 +18,7 @@ import { getSharedState, patchSharedState } from './sharedStore';
 import { parseCompanionCommand } from '../src/companion/commands';
 import { buildRemoteCatalog, buildRemoteLiveView, describeRemoteShow } from './remoteCatalog';
 import { originAllowed } from './companionOrigin';
+import { loginOrRegister, loginSessionOk } from './appLogin';
 
 export type CompanionCommandPayload = Record<string, unknown>;
 
@@ -201,6 +202,7 @@ function requireAuth(
     return false;
   }
   const got = extractToken(req, url);
+  if (got && loginSessionOk(got)) return true;
   if (!got || !tokenEquals(got, expected)) {
     json(res, 401, { ok: false, error: 'unauthorized' }, origin);
     return false;
@@ -446,6 +448,24 @@ export function createCompanionServer(
       return;
     }
 
+    if (req.method === 'POST' && pathName === '/api/app-login') {
+      const raw = await readBody(req);
+      let parsed: { name?: string; phone?: string; password?: string } = {};
+      try {
+        parsed = JSON.parse(raw || '{}') as typeof parsed;
+      } catch {
+        json(res, 400, { ok: false, message: '이름·전화번호·비밀번호를 확인하세요' }, origin);
+        return;
+      }
+      const result = loginOrRegister(parsed);
+      if (!result.ok) {
+        json(res, result.status, { ok: false, message: result.message }, origin);
+        return;
+      }
+      json(res, 200, result, origin);
+      return;
+    }
+
     const token = deps.getToken();
     if (!requireAuth(req, res, url, token, origin)) return;
 
@@ -655,7 +675,7 @@ export function createCompanionServer(
           }
           const expected = deps.getToken();
           const got = extractToken(req, url);
-          if (!expected || !got || !tokenEquals(got, expected)) {
+          if (!got || !(loginSessionOk(got) || (expected && tokenEquals(got, expected)))) {
             socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
             socket.destroy();
             return;

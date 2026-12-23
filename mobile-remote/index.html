@@ -32,17 +32,20 @@
           spellcheck="false"
           placeholder="찾으면 자동으로 채워집니다"
         />
-        <label for="token">Companion 토큰</label>
+        <label for="name">이름</label>
+        <input id="name" type="text" autocomplete="name" spellcheck="false" />
+        <label for="phone">전화번호</label>
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" spellcheck="false" />
+        <label for="password">비밀번호</label>
         <input
-          id="token"
+          id="password"
           type="password"
-          autocomplete="off"
+          autocomplete="current-password"
           spellcheck="false"
-          placeholder="Setup → Companion 인증에서 복사"
         />
-        <button type="button" id="connect" class="btn primary wide">연결</button>
+        <button type="button" id="connect" class="btn primary wide">로그인</button>
         <p class="hint">
-          맥과 같은 Wi-Fi · 토큰은 이 화면에서만 입력 · 가로에서는 라이브 연출 화면
+          맥과 같은 Wi-Fi · 이름·전화번호·비밀번호로 들어갑니다 · 가로에서는 라이브 연출 화면
         </p>
       </section>
     </div>

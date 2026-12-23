@@ -154,6 +154,11 @@ export type AiLightingApi = {
     forceRules?: boolean;
     timeoutMs?: number;
   }) => Promise<unknown>;
+  appLogin: (payload: { name: string; phone: string; password: string }) => Promise<{
+    ok: boolean;
+    token?: string;
+    message?: string;
+  }>;
   getCompanionToken: () => Promise<{
     token: string;
     port: number;
@@ -246,6 +251,8 @@ const api: AiLightingApi = {
   recommendPlacement: (payload) =>
     ipcRenderer.invoke('ai:recommend-placement', payload),
   getCompanionToken: () => ipcRenderer.invoke('companion:get-token'),
+  appLogin: (payload: { name: string; phone: string; password: string }) =>
+    ipcRenderer.invoke('app:login', payload),
 };
 
 contextBridge.exposeInMainWorld('aiLighting', api);

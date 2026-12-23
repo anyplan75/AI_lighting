@@ -26,6 +26,7 @@ import {
   saveLlmApiKey,
 } from './secrets';
 import { log } from './logger';
+import { initAppLogin, loginOrRegister } from './appLogin';
 import type {
   InventoryDb,
   LlmSettings,
@@ -197,6 +198,7 @@ function createSetupWindow() {
 
 app.whenReady().then(async () => {
   const root = dataDir();
+  initAppLogin(root);
   companionToken = loadOrCreateCompanionToken(root);
   await artnet.start();
   // OSC 기본 127.0.0.1. LAN이 필요하면 OSC_BIND=0.0.0.0
@@ -236,6 +238,11 @@ app.whenReady().then(async () => {
   }));
 
   /** Companion 토큰·LAN 원격 URL — Setup UI용. 토큰을 로그/원격 채널에 넣지 말 것 */
+  ipcMain.handle('app:login', async (_evt, payload: { name?: string; phone?: string; password?: string }) => {
+    initAppLogin(dataDir());
+    return loginOrRegister(payload || {});
+  });
+
   ipcMain.handle('companion:get-token', async () => {
     const port = companion.port;
     const lanUrls: string[] = [];
