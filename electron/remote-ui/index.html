@@ -28,9 +28,13 @@
         </div>
       </header>
       <div class="lt-auth" id="lt-auth">
-        <label for="lt-token">Companion 토큰</label>
-        <input id="lt-token" type="password" autocomplete="off" />
-        <button type="button" id="lt-connect">연결</button>
+        <label for="lt-name">이름</label>
+        <input id="lt-name" type="text" autocomplete="name" />
+        <label for="lt-phone">전화번호</label>
+        <input id="lt-phone" type="tel" inputmode="tel" autocomplete="tel" />
+        <label for="lt-password">비밀번호</label>
+        <input id="lt-password" type="password" autocomplete="current-password" />
+        <button type="button" id="lt-connect">로그인</button>
       </div>
       <div class="lt-main">
         <div class="lt-stage-wrap">
@@ -104,19 +108,17 @@
       </header>
 
       <section id="auth" class="card auth">
-        <label for="token">Companion 토큰</label>
+        <label for="name">이름</label>
+        <input id="name" type="text" autocomplete="name" />
+        <label for="phone">전화번호</label>
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" />
+        <label for="password">비밀번호</label>
         <div class="row">
-          <input
-            id="token"
-            type="password"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="Setup → Companion 인증에서 복사"
-          />
-          <button type="button" id="connect" class="btn primary">연결</button>
+          <input id="password" type="password" autocomplete="current-password" />
+          <button type="button" id="connect" class="btn primary">로그인</button>
         </div>
         <p class="hint">
-          데스크톱과 같은 Wi‑Fi에서 접속 · 스와이프하면 수동 조작
+          데스크톱과 같은 Wi‑Fi에서 이름·전화번호·비밀번호로 들어갑니다
         </p>
       </section>
 

@@ -644,8 +644,29 @@
     };
   }
 
+  async function loginSession() {
+    const name = String(($('lt-name') && $('lt-name').value) || '').trim();
+    const phone = String(($('lt-phone') && $('lt-phone').value) || '').trim();
+    const password = String(($('lt-password') && $('lt-password').value) || '').trim();
+    if (!name || !phone || password.length < 4) {
+      throw new Error('이름·전화번호·비밀번호를 입력하세요');
+    }
+    const res = await fetch(window.location.origin + '/api/app-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, phone: phone, password: password }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.token) {
+      throw new Error(body.message || '이름·전화번호·비밀번호를 확인하세요');
+    }
+    localStorage.setItem('ailighting.loginName', name);
+    localStorage.setItem('ailighting.loginPhone', phone);
+    return String(body.token);
+  }
+
   async function connect() {
-    token = String($('lt-token').value || '').trim();
+    if (!token) token = await loginSession();
     if (!token) return;
     localStorage.setItem(STORAGE_KEY, token);
     await refresh();
@@ -757,7 +778,8 @@
   });
 
   window.addEventListener('resize', resizeCanvas);
-  if (token) $('lt-token').value = token;
+  if ($('lt-name')) $('lt-name').value = localStorage.getItem('ailighting.loginName') || '';
+  if ($('lt-phone')) $('lt-phone').value = localStorage.getItem('ailighting.loginPhone') || '';
   resizeCanvas();
   draw();
   if (token) {

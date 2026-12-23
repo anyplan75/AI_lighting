@@ -8,7 +8,9 @@
   const STORAGE_KEY = 'ailighting.companionToken';
 
   const el = {
-    token: document.getElementById('token'),
+    name: document.getElementById('name'),
+    phone: document.getElementById('phone'),
+    password: document.getElementById('password'),
     connect: document.getElementById('connect'),
     conn: document.getElementById('conn'),
     auth: document.getElementById('auth'),
@@ -47,7 +49,8 @@
   let touchX = 0;
   let colorTimer = null;
 
-  if (token) el.token.value = token;
+  if (el.name) el.name.value = localStorage.getItem('ailighting.loginName') || '';
+  if (el.phone) el.phone.value = localStorage.getItem('ailighting.loginPhone') || '';
 
   function apiBase() {
     return window.location.origin;
@@ -197,10 +200,36 @@
     renderTally(tally);
   }
 
+  async function loginSession() {
+    const name = String(el.name && el.name.value || '').trim();
+    const phone = String(el.phone && el.phone.value || '').trim();
+    const password = String(el.password && el.password.value || '').trim();
+    if (!name || !phone || password.length < 4) {
+      throw new Error('이름·전화번호·비밀번호를 입력하세요');
+    }
+    const res = await fetch(apiBase() + '/api/app-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, phone: phone, password: password }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.token) {
+      throw new Error(body.message || '이름·전화번호·비밀번호를 확인하세요');
+    }
+    localStorage.setItem('ailighting.loginName', name);
+    localStorage.setItem('ailighting.loginPhone', phone);
+    return String(body.token);
+  }
+
   async function connect() {
-    token = String(el.token.value || '').trim();
+    try {
+      if (!token) token = await loginSession();
+    } catch (err) {
+      setConn(false, err instanceof Error ? err.message : '로그인 실패');
+      return;
+    }
     if (!token) {
-      setConn(false, '토큰 필요');
+      setConn(false, '이름·전화번호·비밀번호를 입력하세요');
       return;
     }
     localStorage.setItem(STORAGE_KEY, token);
@@ -242,7 +271,7 @@
   }
 
   el.connect.addEventListener('click', () => void connect());
-  el.token.addEventListener('keydown', (e) => {
+  el.password && el.password.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') void connect();
   });
 

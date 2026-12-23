@@ -166,6 +166,11 @@ declare global {
         forceRules?: boolean;
         timeoutMs?: number;
       }) => Promise<import('./inventory/types').PlacementRecommendation>;
+      appLogin?: (payload: {
+        name: string;
+        phone: string;
+        password: string;
+      }) => Promise<{ ok: boolean; token?: string; message?: string }>;
       getCompanionToken?: () => Promise<{
         token: string;
         port: number;
