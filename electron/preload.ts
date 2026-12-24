@@ -167,6 +167,37 @@ export type AiLightingApi = {
     lanUrls?: string[];
     localUrl?: string;
   }>;
+  connectAudioSync: (url: string) => Promise<{
+    connection: 'disconnected' | 'connecting' | 'connected';
+    url: string;
+    lastError: string | null;
+    reconnectMs: number;
+  }>;
+  disconnectAudioSync: () => Promise<{
+    connection: 'disconnected' | 'connecting' | 'connected';
+    url: string;
+    lastError: string | null;
+    reconnectMs: number;
+  }>;
+  getAudioSyncStatus: () => Promise<{
+    connection: 'disconnected' | 'connecting' | 'connected';
+    url: string;
+    lastError: string | null;
+    reconnectMs: number;
+  }>;
+  sendAudioManualOverride: (
+    zone: string,
+    holdMs: number,
+  ) => Promise<{ ok: boolean }>;
+  onAudioSyncMessage: (cb: (message: unknown) => void) => () => void;
+  onAudioSyncStatus: (
+    cb: (status: {
+      connection: 'disconnected' | 'connecting' | 'connected';
+      url: string;
+      lastError: string | null;
+      reconnectMs: number;
+    }) => void,
+  ) => () => void;
 };
 
 const api: AiLightingApi = {
@@ -253,6 +284,36 @@ const api: AiLightingApi = {
   getCompanionToken: () => ipcRenderer.invoke('companion:get-token'),
   appLogin: (payload: { name: string; phone: string; password: string }) =>
     ipcRenderer.invoke('app:login', payload),
+  connectAudioSync: (url: string) => ipcRenderer.invoke('audio-sync:connect', url),
+  disconnectAudioSync: () => ipcRenderer.invoke('audio-sync:disconnect'),
+  getAudioSyncStatus: () => ipcRenderer.invoke('audio-sync:status'),
+  sendAudioManualOverride: (zone: string, holdMs: number) =>
+    ipcRenderer.invoke('audio-sync:manual-override', { zone, holdMs }),
+  onAudioSyncMessage: (cb: (message: unknown) => void) => {
+    const handler = (_: Electron.IpcRendererEvent, message: unknown) => cb(message);
+    ipcRenderer.on('audio-sync:message', handler);
+    return () => ipcRenderer.removeListener('audio-sync:message', handler);
+  },
+  onAudioSyncStatus: (
+    cb: (status: {
+      connection: 'disconnected' | 'connecting' | 'connected';
+      url: string;
+      lastError: string | null;
+      reconnectMs: number;
+    }) => void,
+  ) => {
+    const handler = (
+      _: Electron.IpcRendererEvent,
+      status: {
+        connection: 'disconnected' | 'connecting' | 'connected';
+        url: string;
+        lastError: string | null;
+        reconnectMs: number;
+      },
+    ) => cb(status);
+    ipcRenderer.on('audio-sync:status', handler);
+    return () => ipcRenderer.removeListener('audio-sync:status', handler);
+  },
 };
 
 contextBridge.exposeInMainWorld('aiLighting', api);

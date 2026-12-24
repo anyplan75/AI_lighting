@@ -60,6 +60,10 @@ export default function LiveView() {
   const patchSets = useLightingStore((s) => s.patchSets);
   const activePatchSetId = useLightingStore((s) => s.activePatchSetId);
   const getOutput = useLightingStore((s) => s.getOutput);
+  const audioSyncSettings = useLightingStore((s) => s.audioSyncSettings);
+  const audioSyncStatus = useLightingStore((s) => s.audioSyncStatus);
+  const setAudioSyncSettings = useLightingStore((s) => s.setAudioSyncSettings);
+  const resumeAudioSync = useLightingStore((s) => s.resumeAudioSync);
 
   const [channelCount, setChannelCount] = useState(0);
 
@@ -146,6 +150,14 @@ export default function LiveView() {
         onBlackout={toggleBlackout}
         onHold={toggleHold}
         onOpenSetup={openSetup}
+        audioConnected={audioSyncStatus.connection === 'connected'}
+        audioBpm={audioSyncStatus.bpm}
+        musicState={audioSyncStatus.musicState}
+        audioEnabled={audioSyncSettings.enabled}
+        onToggleAudio={() =>
+          setAudioSyncSettings({ enabled: !audioSyncSettings.enabled })
+        }
+        onResumeAudio={() => resumeAudioSync()}
       />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

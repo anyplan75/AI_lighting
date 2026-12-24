@@ -5,6 +5,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useArtNetFollow } from './hooks/useArtNetFollow';
 import { useArtNetOutput } from './hooks/useArtNetOutput';
+import { useAudioSync } from './hooks/useAudioSync';
 import LiveView from './views/LiveView';
 import LoginGate from './views/LoginGate';
 import SetupView from './views/SetupView';
@@ -22,11 +23,17 @@ function ArtNetOutputHost() {
   return null;
 }
 
+function AudioSyncHost() {
+  useAudioSync();
+  return null;
+}
+
 export default function App() {
   return (
     <LoginGate>
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden">
       <ArtNetOutputHost />
+      <AudioSyncHost />
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <Routes>
           <Route path="/" element={<LiveView />} />

@@ -106,12 +106,30 @@ import {
 import type {
   InventoryDb,
   LlmSettings,
+  PlacementItem,
   PlacementRecommendation,
   PlacementRole,
   StageForm,
 } from '../inventory/types';
 import { applyPlacementRecommendation } from '../ai/applyPlacement';
 import { recommendPlacement } from '../ai/recommend';
+import {
+  DEFAULT_AUDIO_SYNC_SETTINGS,
+  DEFAULT_AUDIO_SYNC_STATUS,
+  type AudioSyncLiveStatus,
+  type AudioSyncSettings,
+  type AudioZone,
+} from '../audioSync/types';
+import { lockKeyLightAllow, classifyAllZones } from '../audioSync/zones';
+import {
+  composeLiveAudio,
+  getAudioRuntime,
+  ingestAudioMessage,
+  releaseAudioZones,
+  resumeLiveAudio,
+  setAudioRuntimeSettings,
+} from '../audioSync/liveRuntime';
+import type { InboundLightMessage } from '../audioSync/protocol';
 
 const STAGE3_DEFAULTS = createDefaultStage3Fields();
 
@@ -206,6 +224,8 @@ export interface SessionStore {
   responseSpeed: number;
   audioFileName: string | null;
   audioStorageKey: string | null;
+  audioSyncSettings: AudioSyncSettings;
+  audioSyncStatus: AudioSyncLiveStatus;
   crossfade: CrossfadeState | null;
   /** 크로스페이드 대상(모드 레이어) 최종 값 */
   modeTargetValues: ChannelValue[];
@@ -333,6 +353,12 @@ export interface SessionStore {
 
   getModeLayerValues: () => ChannelValue[];
   getOutput: () => ChannelValue[];
+  setAudioSyncSettings: (patch: Partial<AudioSyncSettings>) => void;
+  applyAudioSyncStatus: (patch: Partial<AudioSyncLiveStatus>) => void;
+  applyAudioSyncBpm: (bpm: number) => void;
+  ingestAudioSyncMessage: (message: InboundLightMessage) => void;
+  noteAudioManualZones: (zones: AudioZone[]) => void;
+  resumeAudioSync: () => void;
 }
 
 function buildLayers(state: {
@@ -406,6 +432,32 @@ function buildLayers(state: {
       values: state.modeValues,
     },
   ];
+}
+
+function sendManualOverride(zones: AudioZone[]): void {
+  if (typeof window === 'undefined') return;
+  for (const zone of zones) {
+    void window.aiLighting?.sendAudioManualOverride?.(zone, 10_000);
+  }
+}
+
+function zonesForFixtureIds(
+  fixtureIds: string[],
+  fixtures: FixtureDef[],
+  patchFixtures: { id: string }[],
+  placements: PlacementItem[],
+): AudioZone[] {
+  const map = classifyAllZones(
+    fixtures,
+    patchFixtures as import('../patch/types').PatchFixture[],
+    placements,
+  );
+  const zones = new Set<AudioZone>();
+  for (const id of fixtureIds) {
+    const zone = map.get(id);
+    if (zone && zone !== 'KEY_LIGHT') zones.add(zone);
+  }
+  return [...zones];
 }
 
 function reactiveValues(
@@ -517,6 +569,11 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   responseSpeed: 0.5,
   audioFileName: null,
   audioStorageKey: null,
+  audioSyncSettings: {
+    ...DEFAULT_AUDIO_SYNC_SETTINGS,
+    zoneAllow: { ...DEFAULT_AUDIO_SYNC_SETTINGS.zoneAllow },
+  },
+  audioSyncStatus: { ...DEFAULT_AUDIO_SYNC_STATUS },
   crossfade: null,
   modeTargetValues: MODE_VALUES.timeline ?? [],
 
@@ -563,6 +620,17 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   setOverride: (padId) => {
     const pad = get().overridePads.find((p) => p.id === padId);
+    if (pad) {
+      const ids = [...new Set(pad.values.map((v) => v.fixtureId))];
+      get().noteAudioManualZones(
+        zonesForFixtureIds(
+          ids,
+          get().fixtures,
+          getActivePatchSet(get()).fixtures,
+          get().placementRecommendation?.placements ?? [],
+        ),
+      );
+    }
     if (get().manualLive && pad) {
       const snapshot = pad.values.map((v) => ({ ...v, changedAt: Date.now() }));
       set({
@@ -1003,6 +1071,13 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       activeMa2ProfileId:
         shared.activeMa2ProfileId ?? get().activeMa2ProfileId,
       lastInputSummary: shared.lastInputSummary ?? get().lastInputSummary,
+      audioSyncSettings: shared.audioSyncSettings
+        ? {
+            ...shared.audioSyncSettings,
+            zoneAllow: lockKeyLightAllow(shared.audioSyncSettings.zoneAllow),
+          }
+        : get().audioSyncSettings,
+      audioSyncStatus: shared.audioSyncStatus ?? get().audioSyncStatus,
       fixtures: activePatch.fixtures.map(patchFixtureToDef),
       modeTargetValues: computeFollowModeValues({
         ...get(),
@@ -1014,6 +1089,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         showCueSheet: shared.showCueSheet ?? get().showCueSheet,
       }),
     });
+    setAudioRuntimeSettings(get().audioSyncSettings);
   },
 
   setAnalysis: (analysis, fileName) => {
@@ -1343,11 +1419,70 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     const base =
       get().manualOverrideValues ?? get().getOutput().map((v) => ({ ...v }));
     const next = applyManualAdjust(base, adjust, get().fixtures);
+    get().noteAudioManualZones(['BACK_WASH', 'MOVING_HEAD', 'FX_STROBE']);
     set({ manualLive: true, manualOverrideValues: next });
     void syncBridge.patch({
       manualLive: true,
       manualOverrideValues: next,
     });
+  },
+
+  setAudioSyncSettings: (patch) => {
+    const prev = get().audioSyncSettings;
+    const next: AudioSyncSettings = {
+      ...prev,
+      ...patch,
+      zoneAllow: lockKeyLightAllow({
+        ...prev.zoneAllow,
+        ...(patch.zoneAllow ?? {}),
+        KEY_LIGHT: false,
+      }),
+      effectStrength: Math.min(
+        1,
+        Math.max(0, patch.effectStrength ?? prev.effectStrength),
+      ),
+      pulseMax: Math.min(255, Math.max(0, Math.round(patch.pulseMax ?? prev.pulseMax))),
+    };
+    setAudioRuntimeSettings(next);
+    set({ audioSyncSettings: next });
+    void syncBridge.patch({ audioSyncSettings: next });
+  },
+
+  applyAudioSyncStatus: (patch) => {
+    const next = { ...get().audioSyncStatus, ...patch };
+    set({ audioSyncStatus: next });
+    void syncBridge.patch({ audioSyncStatus: next });
+  },
+
+  applyAudioSyncBpm: (bpm) => {
+    if (!Number.isFinite(bpm) || bpm <= 0) return;
+    set({
+      audioSyncStatus: { ...get().audioSyncStatus, bpm },
+    });
+    void syncBridge.patch({
+      audioSyncStatus: { ...get().audioSyncStatus, bpm },
+    });
+  },
+
+  ingestAudioSyncMessage: (message) => {
+    ingestAudioMessage(message);
+    const runtime = getAudioRuntime();
+    const status = {
+      ...get().audioSyncStatus,
+      bpm: runtime.bpm,
+      musicState: runtime.musicState,
+    };
+    set({ audioSyncStatus: status });
+    void syncBridge.patch({ audioSyncStatus: status });
+  },
+
+  noteAudioManualZones: (zones) => {
+    const released = releaseAudioZones(zones);
+    sendManualOverride(released);
+  },
+
+  resumeAudioSync: () => {
+    resumeLiveAudio();
   },
 
   getModeLayerValues: () => {
@@ -1365,7 +1500,13 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     const s = get();
     if (s.liveTouch.engaged) s.liveTouchTick();
     const now = get();
-    const modeValues = now.getModeLayerValues();
+    const patchSet = getActivePatchSet(now);
+    const modeValues = composeLiveAudio(
+      now.getModeLayerValues(),
+      now.fixtures,
+      patchSet.fixtures,
+      now.placementRecommendation?.placements ?? [],
+    );
     const merged = mergeLayers(
       buildLayers({
         blackout: now.blackout,
@@ -1426,6 +1567,19 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     );
     set({ liveTouch, manualLive: false });
     void syncBridge.patch({ liveTouch, manualLive: false });
+    const ids = [
+      ...new Set(
+        (liveTouch.lookValues ?? []).map((v) => v.fixtureId),
+      ),
+    ];
+    get().noteAudioManualZones(
+      zonesForFixtureIds(
+        ids,
+        get().fixtures,
+        patch.fixtures,
+        get().placementRecommendation?.placements ?? [],
+      ),
+    );
   },
   liveTouchSetBank: (bank) => {
     const liveTouch = setBank(get().liveTouch, bank);
@@ -1449,6 +1603,14 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   },
   liveTouchPatchDraft: (fixtureId, patch) => {
     const s = get();
+    get().noteAudioManualZones(
+      zonesForFixtureIds(
+        [fixtureId],
+        s.fixtures,
+        getActivePatchSet(s).fixtures,
+        s.placementRecommendation?.placements ?? [],
+      ),
+    );
     let liveTouch = patchDraft(s.liveTouch, fixtureId, patch, s.fixtures);
     if (liveTouch.editMode === 'live') {
       const active = getActivePatchSet(s);
@@ -1525,6 +1687,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   },
   liveTouchFlash: (flashId, held) => {
     const s = get();
+    get().noteAudioManualZones(['BACK_WASH', 'MOVING_HEAD', 'FX_STROBE']);
     const patch = getActivePatchSet(s);
     const liveTouch = setFlash(
       s.liveTouch,
@@ -1541,6 +1704,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   },
   liveTouchSceneMix: (sceneId, mix) => {
     const s = get();
+    get().noteAudioManualZones(['BACK_WASH', 'MOVING_HEAD', 'FX_STROBE']);
     const patch = getActivePatchSet(s);
     const liveTouch = setSceneMix(
       s.liveTouch,

@@ -17,6 +17,7 @@ import LlmSettingsPanel from './setup/LlmSettingsPanel';
 import CompanionTokenPanel from './setup/CompanionTokenPanel';
 import AiPlacementPanel from './setup/AiPlacementPanel';
 import DmxMonitorPanel from './setup/DmxMonitorPanel';
+import AudioSyncPanel from './setup/AudioSyncPanel';
 import { useCompanionBridge } from '../hooks/useCompanionBridge';
 import { useFailoverWatch } from '../hooks/useFailoverWatch';
 import SetupCategoryNav, {
@@ -113,6 +114,7 @@ export default function SetupView() {
               <>
                 <IoRoutingPanel />
                 <CompanionTokenPanel />
+                <AudioSyncPanel />
                 <section className="rounded-sm border border-stage-line bg-stage-panel/70 p-5">
                   <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-stage-accent">
                     싱크 · 백엔드

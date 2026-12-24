@@ -179,6 +179,37 @@ declare global {
         lanUrls?: string[];
         localUrl?: string;
       }>;
+      connectAudioSync?: (url: string) => Promise<{
+        connection: 'disconnected' | 'connecting' | 'connected';
+        url: string;
+        lastError: string | null;
+        reconnectMs: number;
+      }>;
+      disconnectAudioSync?: () => Promise<{
+        connection: 'disconnected' | 'connecting' | 'connected';
+        url: string;
+        lastError: string | null;
+        reconnectMs: number;
+      }>;
+      getAudioSyncStatus?: () => Promise<{
+        connection: 'disconnected' | 'connecting' | 'connected';
+        url: string;
+        lastError: string | null;
+        reconnectMs: number;
+      }>;
+      sendAudioManualOverride?: (
+        zone: string,
+        holdMs: number,
+      ) => Promise<{ ok: boolean }>;
+      onAudioSyncMessage?: (cb: (message: unknown) => void) => () => void;
+      onAudioSyncStatus?: (
+        cb: (status: {
+          connection: 'disconnected' | 'connecting' | 'connected';
+          url: string;
+          lastError: string | null;
+          reconnectMs: number;
+        }) => void,
+      ) => () => void;
     };
   }
 }
