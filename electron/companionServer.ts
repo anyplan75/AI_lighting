@@ -266,6 +266,10 @@ function buildTally(
     showCurrentIndex: describeRemoteShow(state).currentIndex,
     showStandbyIndex: describeRemoteShow(state).standbyIndex,
     manualLive: Boolean(state.manualLive),
+    audioSyncEnabled: Boolean(state.audioSyncSettings?.enabled),
+    audioSyncConnection: state.audioSyncStatus?.connection ?? 'disconnected',
+    audioSyncBpm: state.audioSyncStatus?.bpm ?? null,
+    audioSyncMusicState: state.audioSyncStatus?.musicState ?? 'OFF',
     ...manualFromState(state),
     updatedAt: Date.now(),
   };

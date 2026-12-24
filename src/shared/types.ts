@@ -5,6 +5,7 @@ import type { ChannelValue } from '../engine/types';
 import type { LiveMode } from '../engine/types';
 import type { Stage3SyncFields } from '../patch/storeFields';
 import type { LiveTouchRemoteSnapshot, LiveTouchState } from '../liveTouch/types';
+import type { AudioSyncLiveStatus, AudioSyncSettings } from '../audioSync/types';
 
 /** Live ↔ Setup 창이 IPC로 동기화하는 공유 상태 (blob URL 제외) */
 export interface SharedSyncState extends Stage3SyncFields {
@@ -46,6 +47,8 @@ export interface SharedSyncState extends Stage3SyncFields {
   audioFileName: string | null;
   /** 메인 프로세스에 저장된 음원 상대 키 (있으면 재로드 가능) */
   audioStorageKey: string | null;
+  audioSyncSettings: AudioSyncSettings;
+  audioSyncStatus: AudioSyncLiveStatus;
 }
 
 export type SharedSyncPatch = Partial<SharedSyncState>;

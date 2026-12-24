@@ -47,7 +47,9 @@ export type CompanionOp =
   | 'liveTouchTempoMul'
   | 'liveTouchBeatSync'
   | 'liveTouchClear'
-  | 'liveTouchSetXf';
+  | 'liveTouchSetXf'
+  | 'setAudioSyncEnabled'
+  | 'resumeAudioSync';
 
 export interface CompanionCommand {
   op: CompanionOp;
@@ -170,6 +172,8 @@ const ALLOWED_OPS: CompanionOp[] = [
   'liveTouchBeatSync',
   'liveTouchClear',
   'liveTouchSetXf',
+  'setAudioSyncEnabled',
+  'resumeAudioSync',
 ];
 
 function asUnit(value: unknown): number | undefined {
@@ -234,6 +238,8 @@ export function isLiveOnlyCompanionOp(op: CompanionOp): boolean {
     op === 'cueSheetPrev' ||
     op === 'setManualLive' ||
     op === 'setManualAdjust' ||
-    op.startsWith('liveTouch')
+    op.startsWith('liveTouch') ||
+    op === 'setAudioSyncEnabled' ||
+    op === 'resumeAudioSync'
   );
 }

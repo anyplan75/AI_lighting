@@ -300,6 +300,15 @@ export function dispatchCompanionCommand(
       store.liveTouchSetXf(cmd.value);
       return { ok: true, detail: `xf=${cmd.value}` };
     }
+    case 'setAudioSyncEnabled': {
+      const on = asBool(cmd.value, true);
+      store.setAudioSyncSettings({ enabled: on });
+      return { ok: true, detail: `audio-sync=${on}` };
+    }
+    case 'resumeAudioSync': {
+      store.resumeAudioSync();
+      return { ok: true, detail: 'audio-resume' };
+    }
     default:
       return { ok: false, detail: 'unknown op' };
   }

@@ -74,6 +74,19 @@ function baseState(partial: Partial<SharedSyncState> = {}): SharedSyncState {
     ma2Profiles: [],
     activeMa2ProfileId: '',
     lastInputSummary: '',
+    audioSyncSettings: {
+      url: '',
+      enabled: false,
+      zoneAllow: { KEY_LIGHT: false, BACK_WASH: true, MOVING_HEAD: true, FX_STROBE: true },
+      effectStrength: 0.7,
+      pulseMax: 230,
+    },
+    audioSyncStatus: {
+      connection: 'disconnected',
+      bpm: null,
+      musicState: 'OFF',
+      lastError: null,
+    },
     ...partial,
   };
 }

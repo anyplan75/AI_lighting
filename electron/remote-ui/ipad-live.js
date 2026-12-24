@@ -76,7 +76,11 @@
     $('lt-white').classList.toggle('on', Boolean(snap.fullWhite));
     $('lt-auto').classList.toggle('on', Boolean(snap.autoFollow));
     $('lt-track').textContent = snap.trackingMaster ? '추적 ON' : '추적 OFF';
-    $('lt-bpm').textContent = String(Math.round(((tally && tally.bpm) || snap.bpm || 120) * (snap.tempoMul || 1)));
+    $('lt-bpm').textContent = String(Math.round(((tally && tally.audioSyncBpm) || (tally && tally.bpm) || snap.bpm || 120) * (snap.tempoMul || 1)));
+    const audioConn = (tally && tally.audioSyncConnection) || 'disconnected';
+    $('lt-audio').textContent = audioConn === 'connected' ? '음향 연결' : '음향 끊김';
+    $('lt-music').textContent = (tally && tally.audioSyncMusicState) || 'OFF';
+    $('lt-audio-toggle').classList.toggle('on', Boolean(tally && tally.audioSyncEnabled));
     $('lt-xf').value = String(snap.crossfadeSec || 0.5);
     $('lt-xf-label').textContent = Number(snap.crossfadeSec || 0.5).toFixed(1) + 's';
     $('lt-dim').value = String(Math.round(((tally && tally.masterDimmer) || snap.masterDimmer || 1) * 100));
@@ -686,6 +690,13 @@
   );
   $('lt-hold').addEventListener('pointerdown', () => void send({ op: 'toggleHold' }));
   $('lt-auto').addEventListener('pointerdown', () => void send({ op: 'liveTouchAuto', value: true }));
+  $('lt-audio-toggle').addEventListener('pointerdown', () => {
+    const on = !(tally && tally.audioSyncEnabled);
+    void send({ op: 'setAudioSyncEnabled', value: on });
+  });
+  $('lt-audio-resume').addEventListener('pointerdown', () => {
+    void send({ op: 'resumeAudioSync' });
+  });
   $('lt-track').addEventListener('pointerdown', () =>
     void send({ op: 'liveTouchSetTracking', value: !(snap && snap.trackingMaster) }),
   );

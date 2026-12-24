@@ -75,6 +75,24 @@ export interface SharedSyncState {
   ma2Profiles: unknown[];
   activeMa2ProfileId: string;
   lastInputSummary: string;
+  audioSyncSettings: {
+    url: string;
+    enabled: boolean;
+    zoneAllow: {
+      KEY_LIGHT: false;
+      BACK_WASH: boolean;
+      MOVING_HEAD: boolean;
+      FX_STROBE: boolean;
+    };
+    effectStrength: number;
+    pulseMax: number;
+  };
+  audioSyncStatus: {
+    connection: 'disconnected' | 'connecting' | 'connected';
+    bpm: number | null;
+    musicState: 'PLAYING' | 'TALK_CALM' | 'OFF';
+    lastError: string | null;
+  };
 }
 
 export type SharedSyncPatch = Partial<SharedSyncState>;
@@ -182,6 +200,24 @@ function createDefaultSharedState(): SharedSyncState {
     ma2Profiles: [],
     activeMa2ProfileId: 'ma2-telnet',
     lastInputSummary: 'local-audio',
+    audioSyncSettings: {
+      url: '',
+      enabled: false,
+      zoneAllow: {
+        KEY_LIGHT: false,
+        BACK_WASH: true,
+        MOVING_HEAD: true,
+        FX_STROBE: true,
+      },
+      effectStrength: 0.7,
+      pulseMax: 230,
+    },
+    audioSyncStatus: {
+      connection: 'disconnected',
+      bpm: null,
+      musicState: 'OFF',
+      lastError: null,
+    },
   };
 }
 

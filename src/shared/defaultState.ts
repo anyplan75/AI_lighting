@@ -6,6 +6,10 @@ import { createDefaultLiveTouch } from '../liveTouch/defaults';
 import { DEFAULT_PATCH_SET } from '../patch/defaultPatch';
 import { patchFixtureToDef } from '../patch/types';
 import type { SharedSyncState } from './types';
+import {
+  DEFAULT_AUDIO_SYNC_SETTINGS,
+  DEFAULT_AUDIO_SYNC_STATUS,
+} from '../audioSync/types';
 
 export function createDefaultSharedState(): SharedSyncState {
   const stage3 = createDefaultStage3Fields();
@@ -51,6 +55,11 @@ export function createDefaultSharedState(): SharedSyncState {
     responseSpeed: 0.5,
     audioFileName: null,
     audioStorageKey: null,
+    audioSyncSettings: {
+      ...DEFAULT_AUDIO_SYNC_SETTINGS,
+      zoneAllow: { ...DEFAULT_AUDIO_SYNC_SETTINGS.zoneAllow },
+    },
+    audioSyncStatus: { ...DEFAULT_AUDIO_SYNC_STATUS },
     ...stage3,
   };
 }

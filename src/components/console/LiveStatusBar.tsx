@@ -34,6 +34,12 @@ interface Props {
   onBlackout: () => void;
   onHold: () => void;
   onOpenSetup: () => void;
+  audioConnected: boolean;
+  audioBpm: number | null;
+  musicState: 'PLAYING' | 'TALK_CALM' | 'OFF';
+  audioEnabled: boolean;
+  onToggleAudio: () => void;
+  onResumeAudio: () => void;
 }
 
 const METER_COUNT = 12;
@@ -55,6 +61,12 @@ export default function LiveStatusBar({
   onBlackout,
   onHold,
   onOpenSetup,
+  audioConnected,
+  audioBpm,
+  musicState,
+  audioEnabled,
+  onToggleAudio,
+  onResumeAudio,
 }: Props) {
   const [backend, setBackend] = useState<BackendSnap>({
     artnet: false,
@@ -152,8 +164,40 @@ export default function LiveStatusBar({
               ].join(' ')}
             />
             <span className="text-[10px] uppercase tracking-wider">BPM</span>
-            <strong className="text-sm text-white">{Math.round(bpm)}</strong>
+            <strong className="text-sm text-white">
+              {Math.round(audioBpm && audioBpm > 0 ? audioBpm : bpm)}
+            </strong>
           </div>
+
+          <div
+            className="flex items-center gap-2 rounded-sm border border-stage-line bg-stage-panel px-2.5 py-1.5 text-[11px] text-stage-mute"
+            title="음향 엔진 연결"
+          >
+            <span
+              className={[
+                'inline-block h-2 w-2 rounded-full',
+                audioConnected ? 'bg-stage-safe' : 'bg-stage-line',
+              ].join(' ')}
+            />
+            <span>{audioConnected ? '음향 연결' : '음향 끊김'}</span>
+            <span className="text-stage-line">|</span>
+            <strong className="text-white">{musicState}</strong>
+          </div>
+
+          <ConsoleLitButton
+            tone={audioEnabled ? 'accent' : 'neutral'}
+            onClick={onToggleAudio}
+            className="px-2.5 py-1.5 text-[11px]"
+          >
+            음향 연동
+          </ConsoleLitButton>
+          <ConsoleLitButton
+            tone="neutral"
+            onClick={onResumeAudio}
+            className="px-2.5 py-1.5 text-[11px]"
+          >
+            오디오 연동 재개
+          </ConsoleLitButton>
 
           <div
             ref={meterRef}

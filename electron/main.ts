@@ -27,6 +27,8 @@ import {
 } from './secrets';
 import { log } from './logger';
 import { initAppLogin, loginOrRegister } from './appLogin';
+import { AudioSyncClient } from './audioSyncClient';
+import type { AudioZone } from '../src/audioSync/types';
 import type {
   InventoryDb,
   LlmSettings,
@@ -34,6 +36,7 @@ import type {
 } from '../src/inventory/types';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const audioSyncClient = new AudioSyncClient();
 
 process.env.DIST = path.join(__dirname, '../dist');
 process.env.VITE_PUBLIC = app.isPackaged
@@ -48,6 +51,12 @@ let setupWindow: BrowserWindow | null = null;
 const artnet = createArtNetSender();
 const osc = createOscBridge();
 const ioHub = createIoHub({ artnet, osc });
+
+function broadcastAudioSync(channel: string, payload: unknown) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send(channel, payload);
+  }
+}
 
 function broadcastCompanionCommand(cmd: Record<string, unknown>) {
   const seq = (getSharedState().companionSeq ?? 0) + 1;
@@ -222,6 +231,50 @@ app.whenReady().then(async () => {
       companion.publishTally();
     }
   });
+
+  audioSyncClient.onMessage = (message) => {
+    broadcastAudioSync('audio-sync:message', message);
+  };
+  audioSyncClient.onStatus = (status) => {
+    broadcastAudioSync('audio-sync:status', status);
+    const shared = getSharedState();
+    patchSharedState({
+      audioSyncStatus: {
+        ...shared.audioSyncStatus,
+        connection: status.connection,
+        lastError: status.lastError,
+      },
+    });
+  };
+
+  ipcMain.handle('audio-sync:connect', async (_evt, url: string) => {
+    audioSyncClient.connect(typeof url === 'string' ? url : '');
+    return audioSyncClient.getStatus();
+  });
+  ipcMain.handle('audio-sync:disconnect', async () => {
+    audioSyncClient.disconnect();
+    return audioSyncClient.getStatus();
+  });
+  ipcMain.handle('audio-sync:status', async () => audioSyncClient.getStatus());
+  ipcMain.handle(
+    'audio-sync:manual-override',
+    async (_evt, payload: { zone?: AudioZone; holdMs?: number }) => {
+      const zone = payload?.zone;
+      if (
+        zone !== 'BACK_WASH' &&
+        zone !== 'MOVING_HEAD' &&
+        zone !== 'FX_STROBE' &&
+        zone !== 'KEY_LIGHT'
+      ) {
+        return { ok: false };
+      }
+      const holdMs =
+        typeof payload.holdMs === 'number' && payload.holdMs > 0
+          ? payload.holdMs
+          : 10_000;
+      return { ok: audioSyncClient.sendManualOverride(zone, holdMs) };
+    },
+  );
 
   ipcMain.handle('window:open-setup', async () => {
     createSetupWindow();
