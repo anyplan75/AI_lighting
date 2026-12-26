@@ -18,6 +18,8 @@ import CompanionTokenPanel from './setup/CompanionTokenPanel';
 import AiPlacementPanel from './setup/AiPlacementPanel';
 import DmxMonitorPanel from './setup/DmxMonitorPanel';
 import AudioSyncPanel from './setup/AudioSyncPanel';
+import TimecodeShowPanel from './setup/timecode/TimecodeShowPanel';
+import { useTimecodeShow } from '../hooks/useTimecodeShow';
 import { useCompanionBridge } from '../hooks/useCompanionBridge';
 import { useFailoverWatch } from '../hooks/useFailoverWatch';
 import SetupCategoryNav, {
@@ -25,13 +27,15 @@ import SetupCategoryNav, {
 } from '../components/console/SetupCategoryNav';
 import SetupStatusHeader from '../components/console/SetupStatusHeader';
 
-/** Setup 콘솔 — 좌 5카테고리 + 우 2단 그리드 (전체 무한 스크롤 없음) */
+/** Setup 콘솔 — 좌 카테고리 + 우 2단 그리드 (전체 무한 스크롤 없음) */
 export default function SetupView() {
   useSharedSync();
   // Art-Net 송출은 App 최상위(Live 라우트만) — Setup에서 중복 제거
   useExternalInputs();
   useCompanionBridge();
   useFailoverWatch();
+  // Setup은 쇼를 직접 진행하지 않고 Live가 알려 준 큐를 따라 미리보기만 그린다
+  useTimecodeShow('mirror');
 
   const bpm = useLightingStore((s) => s.bpm);
   const setBpm = useLightingStore((s) => s.setBpm);
@@ -169,6 +173,17 @@ export default function SetupView() {
                 </div>
                 <div className="xl:col-span-2">
                   <CueEditorPanel />
+                </div>
+              </>
+            )}
+
+            {category === 'show' && (
+              <>
+                <div className="xl:col-span-2">
+                  <StagePreviewCanvas />
+                </div>
+                <div className="xl:col-span-2">
+                  <TimecodeShowPanel />
                 </div>
               </>
             )}
