@@ -38,9 +38,20 @@ export default function TimecodeLiveStrip() {
         <span className="text-stage-mute"> → 다음 </span>
         <b>{next?.name ?? '—'}</b>
       </span>
+      {source === 'internal' && (
+        <span className="ml-auto flex gap-1">
+          <button
+            type="button"
+            className="rounded-sm border border-stage-line px-3 py-1 text-white"
+            onClick={() => tcCommand(status.clockStatus === 'internal' ? 'stop' : 'play')}
+          >
+            {status.clockStatus === 'internal' ? '정지' : '재생'}
+          </button>
+        </span>
+      )}
       <button
         type="button"
-        className="ml-auto rounded-sm border border-stage-accent px-3 py-1 font-semibold text-white"
+        className={`${source === 'internal' ? '' : 'ml-auto '}rounded-sm border border-stage-accent px-3 py-1 font-semibold text-white`}
         onClick={() => tcCommand('go')}
         disabled={!next}
       >
