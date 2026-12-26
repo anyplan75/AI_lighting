@@ -17,6 +17,11 @@ import {
   serializeShowCueSheet,
   SHOW_CUE_FILE,
 } from '../cues/showCueSheet';
+import { normalizeTcShow, parseTcShow, serializeTcShow } from '../timecode/show';
+
+/** 타임코드 쇼 저장 파일 (userData/cues/ 아래) */
+const TC_SHOW_FILE = 'timecode-show.json';
+const TC_SHOW_STORAGE_KEY = 'aiLighting.timecodeShow';
 
 type Listener = (state: SharedSyncState) => void;
 
@@ -99,6 +104,17 @@ class SyncBridge {
             });
           }
         }
+        const remoteTc = this.state.tcShow as SharedSyncState['tcShow'] | null;
+        if (!remoteTc || !Array.isArray(remoteTc.cues) || remoteTc.cues.length === 0) {
+          const tcRaw = await window.aiLighting.loadCuesJson?.(TC_SHOW_FILE);
+          if (tcRaw) {
+            const diskTc = parseTcShow(tcRaw);
+            if (diskTc.cues.length > 0) {
+              this.state.tcShow = diskTc;
+              void window.aiLighting.patchSharedState?.({ tcShow: diskTc });
+            }
+          }
+        }
       } catch {
         /* ignore */
       }
@@ -109,6 +125,12 @@ class SyncBridge {
       if (analysis) this.state.analysis = analysis;
       if (cues) this.state.cueTimeline = cues;
       if (show) this.state.showCueSheet = show;
+      try {
+        const tcRaw = localStorage.getItem(TC_SHOW_STORAGE_KEY);
+        if (tcRaw) this.state.tcShow = parseTcShow(tcRaw);
+      } catch {
+        /* 저장본이 깨졌으면 빈 쇼 */
+      }
       try {
         this.channel = new BroadcastChannel('ai-lighting-shared');
         this.channel.onmessage = (ev) => {
@@ -172,6 +194,18 @@ class SyncBridge {
       }
     }
 
+    if (patch.tcShow) {
+      const json = serializeTcShow(normalizeTcShow(patch.tcShow));
+      try {
+        localStorage.setItem(TC_SHOW_STORAGE_KEY, json);
+      } catch {
+        /* 용량 초과 등은 무시 — IPC 파일 저장이 본경로 */
+      }
+      if (typeof window !== 'undefined') {
+        void window.aiLighting?.saveCuesJson?.(json, TC_SHOW_FILE);
+      }
+    }
+
     if (typeof window !== 'undefined' && window.aiLighting?.patchSharedState) {
       try {
         const remote = await window.aiLighting.patchSharedState(patch);
@@ -205,6 +239,9 @@ function mergeShared(
   keepIfEmpty('resolumeProfiles');
   keepIfEmpty('titanProfiles');
   keepIfEmpty('ma2Profiles');
+  // 메인 스토어는 처음에 타임코드 값을 null로 둔다. 그럴 땐 기본값을 쓴다.
+  if (!remote.tcShow) merged.tcShow = base.tcShow;
+  if (!remote.tcStatus) merged.tcStatus = base.tcStatus;
   return merged;
 }
 
