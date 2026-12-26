@@ -130,6 +130,37 @@ import {
   setAudioRuntimeSettings,
 } from '../audioSync/liveRuntime';
 import type { InboundLightMessage } from '../audioSync/protocol';
+import { lerpChannelValues } from './crossfade';
+import {
+  addTcCue as addTcCueToShow,
+  createEmptyTcShow,
+  normalizeTcShow,
+  removeTcCue as removeTcCueFromShow,
+  replaceTcCues,
+  setTcSettings,
+  updateTcCue as updateTcCueInShow,
+} from '../timecode/show';
+import {
+  DEFAULT_TC_LIVE_STATUS,
+  type TcCue,
+  type TcLiveStatus,
+  type TcShowSettings,
+  type TcShowState,
+  type TcTransportAction,
+  type TcTransportCommand,
+} from '../timecode/types';
+import { buildTcCueLook } from '../timecode/cueLook';
+import {
+  getTcRole,
+  tcAudioWeight,
+  tcFrame,
+  tcGo,
+  tcLocate,
+  tcPlay,
+  tcRemap,
+  tcStatusSnapshot,
+  tcStop,
+} from '../timecode/liveRuntime';
 
 const STAGE3_DEFAULTS = createDefaultStage3Fields();
 
@@ -229,6 +260,10 @@ export interface SessionStore {
   crossfade: CrossfadeState | null;
   /** 크로스페이드 대상(모드 레이어) 최종 값 */
   modeTargetValues: ChannelValue[];
+  /** 타임코드 큐 쇼. 켜지면 Mode 층 값을 쇼가 맡는다(우선순위는 그대로 Mode 자리) */
+  tcShow: TcShowState;
+  tcStatus: TcLiveStatus;
+  tcTransport: TcTransportCommand | null;
 
   setMode: (mode: LiveMode) => void;
   toggleBlackout: () => void;
@@ -359,6 +394,30 @@ export interface SessionStore {
   ingestAudioSyncMessage: (message: InboundLightMessage) => void;
   noteAudioManualZones: (zones: AudioZone[]) => void;
   resumeAudioSync: () => void;
+
+  setTcShow: (show: TcShowState) => void;
+  setTcSettings: (patch: Partial<TcShowSettings>) => void;
+  addTcCue: (cue: TcCue) => void;
+  updateTcCue: (cueId: string, patch: Partial<TcCue>) => void;
+  removeTcCue: (cueId: string) => void;
+  replaceTcCues: (cues: TcCue[]) => void;
+  /** 재생·정지·위치·GO·수동 해제. Live 창이면 바로, Setup이면 Live로 보낸다 */
+  tcCommand: (action: TcTransportAction, sec?: number) => void;
+  /** Live 창: 받은 운전 명령을 실행한다 */
+  applyTcCommand: (cmd: TcTransportCommand) => void;
+  /** 수동(Override·수동·라이브 터치)을 풀고 쇼로 돌아간다 */
+  releaseManualForTc: () => void;
+  /** 쇼 상태를 공유한다(Live 창). force면 바뀐 게 없어도 보낸다 */
+  publishTcStatus: (force?: boolean) => void;
+}
+
+/** 지금 Override 층에 수동 조작이 올라가 있는지 */
+function isManualActive(s: {
+  activeOverrideId: string | null;
+  manualLive: boolean;
+  liveTouch: LiveTouchState;
+}): boolean {
+  return s.activeOverrideId !== null || s.manualLive || s.liveTouch.engaged;
 }
 
 function buildLayers(state: {
@@ -576,6 +635,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   audioSyncStatus: { ...DEFAULT_AUDIO_SYNC_STATUS },
   crossfade: null,
   modeTargetValues: MODE_VALUES.timeline ?? [],
+  tcShow: createEmptyTcShow(),
+  tcStatus: { ...DEFAULT_TC_LIVE_STATUS },
+  tcTransport: null,
 
   setMode: (mode) => {
     const s = get();
@@ -1078,6 +1140,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
           }
         : get().audioSyncSettings,
       audioSyncStatus: shared.audioSyncStatus ?? get().audioSyncStatus,
+      tcShow: tcShowFromShared(shared),
+      tcStatus: shared.tcStatus ?? get().tcStatus,
+      tcTransport: shared.tcTransport ?? get().tcTransport,
       fixtures: activePatch.fixtures.map(patchFixtureToDef),
       modeTargetValues: computeFollowModeValues({
         ...get(),
@@ -1485,15 +1550,120 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     resumeLiveAudio();
   },
 
+  setTcShow: (show) => {
+    const prev = get().tcShow;
+    const next = normalizeTcShow(show);
+    tcRemap(prev, next);
+    set({ tcShow: next });
+    void syncBridge.patch({ tcShow: next });
+  },
+  setTcSettings: (patch) => {
+    get().setTcShow(setTcSettings(get().tcShow, patch));
+  },
+  addTcCue: (cue) => {
+    get().setTcShow(addTcCueToShow(get().tcShow, cue));
+  },
+  updateTcCue: (cueId, patch) => {
+    get().setTcShow(updateTcCueInShow(get().tcShow, cueId, patch));
+  },
+  removeTcCue: (cueId) => {
+    get().setTcShow(removeTcCueFromShow(get().tcShow, cueId));
+  },
+  replaceTcCues: (cues) => {
+    get().setTcShow(replaceTcCues(get().tcShow, cues));
+  },
+
+  tcCommand: (action, sec) => {
+    const cmd: TcTransportCommand = {
+      seq: Math.max(Date.now(), (get().tcTransport?.seq ?? 0) + 1),
+      action,
+      ...(sec !== undefined ? { sec } : {}),
+    };
+    if (getTcRole() === 'live') {
+      set({ tcTransport: cmd });
+      get().applyTcCommand(cmd);
+      return;
+    }
+    set({ tcTransport: cmd });
+    void syncBridge.patch({ tcTransport: cmd });
+  },
+
+  applyTcCommand: (cmd) => {
+    const now = Date.now();
+    const s = get();
+    switch (cmd.action) {
+      case 'play':
+        tcPlay(now);
+        break;
+      case 'stop':
+        tcStop(now);
+        break;
+      case 'locate':
+        tcLocate(Math.max(0, cmd.sec ?? 0), now);
+        break;
+      case 'go': {
+        const fired = tcGo(s.tcShow, now);
+        if (fired.length > 0) onTcCuesFired();
+        break;
+      }
+      case 'releaseManual':
+        s.releaseManualForTc();
+        break;
+    }
+    get().publishTcStatus(true);
+  },
+
+  releaseManualForTc: () => {
+    const s = get();
+    const liveTouch = s.liveTouch.engaged
+      ? setAutoFollow(s.liveTouch, true)
+      : s.liveTouch;
+    resumeLiveAudio();
+    set({
+      activeOverrideId: null,
+      manualLive: false,
+      manualOverrideValues: null,
+      liveTouch,
+    });
+    void syncBridge.patch({
+      activeOverrideId: null,
+      manualLive: false,
+      manualOverrideValues: null,
+      liveTouch,
+    });
+  },
+
+  publishTcStatus: (force = false) => {
+    const s = get();
+    if (getTcRole() !== 'live') return;
+    const next = tcStatusSnapshot(s.tcShow, s.tcShow.settings.enabled && isManualActive(s));
+    const prev = s.tcStatus;
+    const running =
+      next.clockStatus === 'internal' ||
+      next.clockStatus === 'locked' ||
+      next.clockStatus === 'lostInternal';
+    const changed =
+      prev.clockStatus !== next.clockStatus ||
+      prev.currentCueId !== next.currentCueId ||
+      prev.nextCueId !== next.nextCueId ||
+      prev.manualLocked !== next.manualLocked ||
+      (running && next.updatedAt - prev.updatedAt >= 2000) ||
+      (!running && Math.abs(prev.tcSec - next.tcSec) > 0.01);
+    if (!force && !changed) return;
+    set({ tcStatus: next });
+    void syncBridge.patch({ tcStatus: next });
+  },
+
   getModeLayerValues: () => {
     const s = get();
     s.tickCrossfade();
     const cf = get().crossfade;
+    let base = get().modeTargetValues;
     if (cf) {
       const sample = sampleCrossfade(cf);
-      if (sample && !sample.done) return sample.values;
+      if (sample && !sample.done) base = sample.values;
     }
-    return get().modeTargetValues;
+    return tcModeValues(base);
   },
 
   getOutput: () => {
@@ -1501,12 +1671,17 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     if (s.liveTouch.engaged) s.liveTouchTick();
     const now = get();
     const patchSet = getActivePatchSet(now);
-    const modeValues = composeLiveAudio(
-      now.getModeLayerValues(),
+    const plain = now.getModeLayerValues();
+    const withAudio = composeLiveAudio(
+      plain,
       now.fixtures,
       patchSet.fixtures,
       now.placementRecommendation?.placements ?? [],
     );
+    // 타임코드 큐가 timecode 모드면 음향 효과 층을 빼고, 큐가 바뀔 때는 페이드에 맞춰 섞는다
+    const w = tcAudioWeight(now.tcShow);
+    const modeValues =
+      w >= 1 ? withAudio : w <= 0 ? plain : lerpChannelValues(plain, withAudio, w);
     const merged = mergeLayers(
       buildLayers({
         blackout: now.blackout,
@@ -1774,6 +1949,63 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
 function persistShowCueSheet(sheet: ShowCueSheetState) {
   void syncBridge.patch({ showCueSheet: sheet });
+}
+
+/**
+ * 타임코드 쇼가 켜져 있으면 Mode 층 값을 쇼 값으로 바꾼다.
+ * 쇼가 아직 아무 큐도 안 냈으면 원래 Mode 값(base)을 그대로 쓴다.
+ */
+function tcModeValues(base: ChannelValue[]): ChannelValue[] {
+  const s = useSessionStore.getState();
+  const show = s.tcShow;
+  if (!show.settings.enabled || show.cues.length === 0) return base;
+  const nowMs = Date.now();
+  const patchFixtures = getActivePatchSet(s).fixtures;
+  const frame = tcFrame(show, nowMs, base, (cue) =>
+    buildTcCueLook(cue, {
+      fixtures: s.fixtures,
+      patchFixtures,
+      nowMs,
+      reactiveValues: () =>
+        computeModeValues({
+          activeMode: 'reactive',
+          reactiveLevel: s.reactiveLevel,
+          fftBands: s.fftBands,
+          modeBaseValues: s.modeBaseValues,
+        }),
+    }),
+  );
+  if (frame.fired.length > 0) onTcCuesFired();
+  return frame.values ?? base;
+}
+
+/**
+ * 새 큐가 발동했을 때. 정책이 「다음 큐 진입 시 자동 복귀」면 수동을 푼다.
+ * 출력 계산 도중이라 상태 변경은 바로 다음 마이크로태스크로 미룬다.
+ */
+function onTcCuesFired() {
+  if (getTcRole() !== 'live') return;
+  // 큐가 발동한 그 순간에 켜져 있던 수동만 푼다. 발동 직후에 새로 누른 수동은 두어야 한다.
+  const s0 = useSessionStore.getState();
+  const release =
+    s0.tcShow.settings.manualPolicy === 'releaseOnNextCue' && isManualActive(s0);
+  queueMicrotask(() => {
+    if (release) useSessionStore.getState().releaseManualForTc();
+    useSessionStore.getState().publishTcStatus(true);
+  });
+}
+
+let lastSharedTcShow: unknown = null;
+
+function tcShowFromShared(shared: SharedSyncState): TcShowState {
+  const current = useSessionStore.getState().tcShow;
+  const incoming = shared.tcShow as TcShowState | null | undefined;
+  if (!incoming || !Array.isArray(incoming.cues)) return current;
+  if (incoming === lastSharedTcShow) return current;
+  lastSharedTcShow = incoming;
+  const next = normalizeTcShow(incoming);
+  tcRemap(current, next);
+  return next;
 }
 
 function computeFollowModeValues(s: {

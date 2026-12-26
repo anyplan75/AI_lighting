@@ -93,6 +93,10 @@ export interface SharedSyncState {
     musicState: 'PLAYING' | 'TALK_CALM' | 'OFF';
     lastError: string | null;
   };
+  /** 타임코드 큐 쇼 — 모양은 src/timecode/types.ts. 메인은 그대로 보관·전달만 한다 */
+  tcShow: unknown;
+  tcStatus: unknown;
+  tcTransport: unknown;
 }
 
 export type SharedSyncPatch = Partial<SharedSyncState>;
@@ -218,6 +222,9 @@ function createDefaultSharedState(): SharedSyncState {
       musicState: 'OFF',
       lastError: null,
     },
+    tcShow: null,
+    tcStatus: null,
+    tcTransport: null,
   };
 }
 

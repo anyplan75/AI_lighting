@@ -10,6 +10,8 @@ import {
   DEFAULT_AUDIO_SYNC_SETTINGS,
   DEFAULT_AUDIO_SYNC_STATUS,
 } from '../audioSync/types';
+import { createEmptyTcShow } from '../timecode/show';
+import { DEFAULT_TC_LIVE_STATUS } from '../timecode/types';
 
 export function createDefaultSharedState(): SharedSyncState {
   const stage3 = createDefaultStage3Fields();
@@ -60,6 +62,9 @@ export function createDefaultSharedState(): SharedSyncState {
       zoneAllow: { ...DEFAULT_AUDIO_SYNC_SETTINGS.zoneAllow },
     },
     audioSyncStatus: { ...DEFAULT_AUDIO_SYNC_STATUS },
+    tcShow: createEmptyTcShow(),
+    tcStatus: { ...DEFAULT_TC_LIVE_STATUS },
+    tcTransport: null,
     ...stage3,
   };
 }
