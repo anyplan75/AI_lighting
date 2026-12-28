@@ -26,6 +26,8 @@ export function buildTcCueLook(
     fixtures: FixtureDef[];
     patchFixtures: PatchFixture[];
     nowMs: number;
+    /** 패턴에 넣을 시간(초). 1초에 도는 횟수를 받는다 */
+    patternSec: (rateHz: number) => number;
     /** audio 모드 큐가 쓸 음향 반응 값 */
     reactiveValues: () => ChannelValue[];
   },
@@ -37,5 +39,5 @@ export function buildTcCueLook(
   const leveled = scaleDimmers(base, cue.level);
   if (cue.pattern.kind === 'none') return leveled;
   const order = orderPatternFixtures(ctx.fixtures, ctx.patchFixtures, cue.pattern.group);
-  return applyPattern(leveled, cue.pattern, order, ctx.nowMs / 1000);
+  return applyPattern(leveled, cue.pattern, order, ctx.patternSec(cue.pattern.rateHz));
 }

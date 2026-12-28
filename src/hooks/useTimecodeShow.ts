@@ -5,15 +5,20 @@
 import { useEffect, useRef } from 'react';
 import { useSessionStore } from '../engine/sessionStore';
 import { syncBridge } from '../shared/syncBridge';
+import { HubLink } from '../smartCue/hubLink';
+import { ON_BEAT } from '../smartCue/songSync';
 import { parseOscTimecodeArgs } from '../timecode/clock';
 import {
   getTcRole,
   setTcRole,
+  tcAttachScore,
   tcFeedExternal,
   tcMirror,
   type TcRole,
 } from '../timecode/liveRuntime';
 import { MtcDecoder } from '../timecode/mtc';
+import { ScoreClock } from '../timecode/scoreClock';
+import { sendArtNetNow } from './useArtNetOutput';
 
 /** OSC 메시지 하나를 타임코드로 받는다 (useExternalInputs의 OSC 드레인에서 부른다) */
 export function feedTcOsc(address: string, args: Array<number | string>): void {
@@ -52,13 +57,14 @@ async function openMidi(): Promise<MIDIAccess | null> {
 
 /**
  * 타임코드 쇼 창 연결.
- * - live: 25ms마다 진행·상태 공유, Setup 운전 명령 실행, MTC 수신
+ * - live: 25ms마다 진행·상태 공유, Setup 운전 명령 실행, MTC·스코어 수신
  * - mirror(Setup): Live가 알려 준 지금 큐를 따라 미리보기만 그린다
  */
 export function useTimecodeShow(role: TcRole) {
   const enabled = useSessionStore((s) => s.tcShow.settings.enabled);
   const source = useSessionStore((s) => s.tcShow.settings.source);
   const mtcInputName = useSessionStore((s) => s.tcShow.settings.mtcInputName);
+  const hubAddress = useSessionStore((s) => s.tcShow.settings.hubAddress);
   const tcStatus = useSessionStore((s) => s.tcStatus);
   const lastSeq = useRef(0);
 
@@ -134,4 +140,65 @@ export function useTimecodeShow(role: TcRole) {
       }
     };
   }, [role, enabled, source, mtcInputName]);
+
+  useEffect(() => {
+    if (role !== 'live' || !enabled || source !== 'score') return;
+    return followScore(hubAddress);
+  }, [role, enabled, source, hubAddress]);
+}
+
+/**
+ * 스마트 큐 허브에서 스코어의 곡 소식을 받아 시계로 씁니다.
+ * 25ms마다 보는 것만으로는 그만큼 늦을 수 있어, 큐와 박의 순간에는 바로 내보냅니다.
+ */
+function followScore(hubAddress: string): () => void {
+  const link = new HubLink(hubAddress);
+  const { song } = link;
+  const clock = new ScoreClock(song, () => link.hubNow());
+  let cancelPlan = () => {};
+  let planned = '';
+  let moveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // 큐시트는 다른 창의 소식이 올 때마다 새로 만들어집니다. 그때마다 다시 예약하면
+  // 마침 그 순간의 박을 놓치므로 내용이 바뀔 때만 예약합니다.
+  const plan = () => {
+    const { cues, settings } = useSessionStore.getState().tcShow;
+    const targets = song.follower.map?.beats.map((beat) => beat.timeSec) ?? [];
+    for (const cue of cues) {
+      if (cue.trigger === 'time') targets.push(cue.timeSec, cue.timeSec + cue.delaySec);
+    }
+    const timing = { ...ON_BEAT, delayMs: settings.scoreDelayMs };
+    const next = JSON.stringify([targets, timing]);
+    if (next === planned) return;
+    planned = next;
+    cancelPlan();
+    cancelPlan = song.schedule(targets, timing, sendArtNetNow);
+  };
+
+  song.onNews = (news) => {
+    if (news === 'map') plan();
+    if (news !== 'moved') return;
+    clock.noteMove();
+    clearTimeout(moveTimer);
+    moveTimer = setTimeout(
+      sendArtNetNow,
+      clock.waitMs(useSessionStore.getState().tcShow.settings.scoreDelayMs),
+    );
+  };
+  link.onConnection = (connected) => {
+    clock.connected = connected;
+  };
+  const unsubscribe = useSessionStore.subscribe((state, before) => {
+    if (state.tcShow !== before.tcShow) plan();
+  });
+
+  tcAttachScore(clock);
+  link.open();
+  return () => {
+    unsubscribe();
+    clearTimeout(moveTimer);
+    cancelPlan();
+    link.close();
+    tcAttachScore(null);
+  };
 }

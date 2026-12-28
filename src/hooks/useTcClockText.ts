@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 import { useSessionStore } from '../engine/sessionStore';
 import { getTcRole, tcStatusSnapshot } from '../timecode/liveRuntime';
 import { formatTimecode } from '../timecode/timecode';
-import type { TcLiveStatus } from '../timecode/types';
+import type { TcLiveStatus, TcScoreStatus } from '../timecode/types';
 
 const RUNNING = new Set(['internal', 'locked', 'lostInternal']);
 
@@ -43,8 +43,24 @@ export function useTcClockText(onSec?: (sec: number) => void) {
   return ref;
 }
 
-export function clockStatusLabel(status: TcLiveStatus['clockStatus'], source: string): string {
-  switch (status) {
+function scoreStatusLabel(
+  status: TcLiveStatus['clockStatus'],
+  score: TcScoreStatus | null,
+): string {
+  if (score?.halted) return '손으로 멈춤';
+  if (status === 'locked') return '스코어 재생 중';
+  if (status === 'lostInternal') return '스코어 끊김 · 이어 가는 중';
+  if (status === 'lostHold') return '스코어 끊김';
+  if (!score?.connected) return '스마트 큐 연결 안 됨';
+  return score.title === null ? '스코어 기다리는 중' : '스코어 멈춤';
+}
+
+export function clockStatusLabel(
+  { clockStatus, score }: Pick<TcLiveStatus, 'clockStatus' | 'score'>,
+  source: string,
+): string {
+  if (source === 'score') return scoreStatusLabel(clockStatus, score);
+  switch (clockStatus) {
     case 'internal':
       return 'INTERNAL 재생';
     case 'locked':

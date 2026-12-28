@@ -14,16 +14,23 @@ export function useAudioSync(): void {
   const applyStatus = useSessionStore((s) => s.applyAudioSyncStatus);
   const ingest = useSessionStore((s) => s.ingestAudioSyncMessage);
 
+  const { enabled, url } = settings;
+
   useEffect(() => {
     setAudioRuntimeSettings(settings);
+  }, [settings]);
+
+  // settings는 다른 창의 소식이 올 때마다 새로 만들어집니다. 그때마다 다시 연결하면
+  // Live와 Setup이 연결 상태를 끝없이 주고받으므로 값이 바뀔 때만 연결합니다.
+  useEffect(() => {
     const api = window.aiLighting;
     if (!api?.connectAudioSync) return;
-    if (settings.enabled && settings.url) {
-      void api.connectAudioSync(settings.url);
+    if (enabled && url) {
+      void api.connectAudioSync(url);
     } else {
       void api.disconnectAudioSync?.();
     }
-  }, [settings]);
+  }, [enabled, url]);
 
   useEffect(() => {
     const api = window.aiLighting;

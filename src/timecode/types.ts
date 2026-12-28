@@ -66,7 +66,7 @@ export interface TcCue {
 }
 
 /** 타임코드를 어디서 받는지 */
-export type TcSourceKind = 'internal' | 'mtc' | 'osc';
+export type TcSourceKind = 'internal' | 'mtc' | 'osc' | 'score';
 
 /** 외부 신호가 끊겼을 때 할 일 */
 export type TcLossAction = 'hold' | 'internal';
@@ -83,6 +83,10 @@ export interface TcShowSettings {
   oscAddress: string;
   /** Web MIDI 입력 이름(비우면 아무 입력) */
   mtcInputName: string;
+  /** 스코어: 스마트 큐 허브 주소. 포트를 비우면 8080 */
+  hubAddress: string;
+  /** 스코어: 명령을 내린 뒤 조명이 실제로 바뀌기까지 걸리는 시간. 이만큼 먼저 내보낸다 */
+  scoreDelayMs: number;
   /** 이 시간(ms) 동안 외부 프레임이 없으면 끊김으로 본다 */
   lossTimeoutMs: number;
   lossAction: TcLossAction;
@@ -117,6 +121,16 @@ export interface TcTransportCommand {
   sec?: number;
 }
 
+/** 스코어 시계의 연결 상태 — 표시용 */
+export interface TcScoreStatus {
+  /** 스마트 큐 허브에 연결됨 */
+  connected: boolean;
+  /** 스코어에서 열린 곡. 소식이 없으면 null */
+  title: string | null;
+  /** 운영자가 손으로 멈춤 */
+  halted: boolean;
+}
+
 /** Live 창이 낮은 빈도로 공유하는 쇼 상태 (Setup 타임라인 재생 헤드·Live 줄) */
 export interface TcLiveStatus {
   clockStatus: TcClockStatus;
@@ -124,6 +138,8 @@ export interface TcLiveStatus {
   currentCueId: string | null;
   nextCueId: string | null;
   manualLocked: boolean;
+  /** 스코어 시계를 쓸 때만 있음 */
+  score: TcScoreStatus | null;
   updatedAt: number;
 }
 
@@ -142,6 +158,8 @@ export const DEFAULT_TC_SETTINGS: TcShowSettings = {
   source: 'internal',
   oscAddress: '/timecode',
   mtcInputName: '',
+  hubAddress: '127.0.0.1:8080',
+  scoreDelayMs: 0,
   lossTimeoutMs: 500,
   lossAction: 'hold',
   manualPolicy: 'releaseOnNextCue',
@@ -154,5 +172,6 @@ export const DEFAULT_TC_LIVE_STATUS: TcLiveStatus = {
   currentCueId: null,
   nextCueId: null,
   manualLocked: false,
+  score: null,
   updatedAt: 0,
 };

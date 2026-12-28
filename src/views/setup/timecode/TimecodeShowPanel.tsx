@@ -8,6 +8,7 @@ import { listMidiInputs } from '../../../hooks/useTimecodeShow';
 import { importMarkers, markersToCues, type DawMarker } from '../../../timecode/markerImport';
 import { TC_FPS_OPTIONS, type TcFps, type TcShowSettings } from '../../../timecode/types';
 import { formatTimecode } from '../../../timecode/timecode';
+import { hubUrl } from '../../../smartCue/hubLink';
 import TcCueTable from './TcCueTable';
 import TcTimelineEditor from './TcTimelineEditor';
 import { clockStatusLabel, useTcClockText } from '../../../hooks/useTcClockText';
@@ -54,7 +55,7 @@ export default function TimecodeShowPanel() {
             tcStatus.clockStatus.startsWith('lost') ? 'bg-red-500/20 text-red-300' : 'bg-black/40 text-stage-mute',
           ].join(' ')}
         >
-          {clockStatusLabel(tcStatus.clockStatus, s.source)}
+          {clockStatusLabel(tcStatus, s.source)}
         </span>
         {s.source === 'internal' && (
           <>
@@ -62,7 +63,13 @@ export default function TimecodeShowPanel() {
             <button type="button" className={btn} onClick={() => tcCommand('stop')}>정지</button>
           </>
         )}
-        <button type="button" className={btn} onClick={() => tcCommand('locate', 0)}>처음으로</button>
+        {s.source === 'score' ? (
+          <button type="button" className={btn} onClick={() => tcCommand(tcStatus.score?.halted ? 'play' : 'stop')}>
+            {tcStatus.score?.halted ? '스코어 따라가기' : '멈춤'}
+          </button>
+        ) : (
+          <button type="button" className={btn} onClick={() => tcCommand('locate', 0)}>처음으로</button>
+        )}
         <button type="button" className={`${btn} border-stage-accent`} onClick={() => tcCommand('go')}>GO (다음 큐)</button>
         {tcStatus.manualLocked && (
           <button type="button" className={`${btn} border-amber-400 text-amber-200`} onClick={() => tcCommand('releaseManual')}>
@@ -83,6 +90,7 @@ export default function TimecodeShowPanel() {
               <option value="internal">INTERNAL (앱 안 시계)</option>
               <option value="mtc">MTC (MIDI 타임코드)</option>
               <option value="osc">OSC 타임코드</option>
+              <option value="score">스코어 (스마트 스코어의 곡)</option>
             </select>
           </label>
           <label className="mt-2 block text-xs text-stage-mute">
@@ -99,6 +107,40 @@ export default function TimecodeShowPanel() {
               OSC 주소 (인자: "HH:MM:SS.FF" · 초 · 시 분 초 프레임)
               <input className={field} value={s.oscAddress} onChange={(e) => set({ oscAddress: e.target.value })} />
             </label>
+          )}
+          {s.source === 'score' && (
+            <>
+              <label className="mt-2 block text-xs text-stage-mute">
+                스마트 큐 허브 주소
+                <input
+                  key={s.hubAddress}
+                  className={field}
+                  placeholder="192.168.0.10:8080"
+                  defaultValue={s.hubAddress}
+                  onBlur={(e) => {
+                    if (hubUrl(e.target.value)) set({ hubAddress: e.target.value });
+                    else e.target.value = s.hubAddress;
+                  }}
+                />
+              </label>
+              <label className="mt-2 block text-xs text-stage-mute">
+                장비 지연 (ms) — 이만큼 먼저 내보냄
+                <input
+                  key={s.scoreDelayMs}
+                  type="number"
+                  min={0}
+                  max={1000}
+                  step={5}
+                  className={field}
+                  defaultValue={s.scoreDelayMs}
+                  onBlur={(e) => set({ scoreDelayMs: Number(e.target.value) || 0 })}
+                />
+              </label>
+              <p className="mt-2 text-[11px] text-stage-mute">
+                {tcStatus.score?.title ? `열린 곡: ${tcStatus.score.title}. ` : ''}
+                큐의 시각은 곡의 처음부터 잽니다. 어느 곡이 열려도 이 큐시트를 그대로 씁니다.
+              </p>
+            </>
           )}
         </div>
 
@@ -127,7 +169,9 @@ export default function TimecodeShowPanel() {
               <span>INTERNAL 인계 — 마지막 시각부터 앱 시계가 이어서 진행</span>
             </label>
           </fieldset>
-          <p className="mt-2 text-[11px] text-stage-mute">INTERNAL 소스에는 쓰이지 않습니다. 신호가 돌아오면 다시 외부 시각을 따릅니다.</p>
+          <p className="mt-2 text-[11px] text-stage-mute">{s.source === 'score'
+              ? '스코어에는 쓰이지 않습니다. 6초 동안 소식이 없으면 「스코어 끊김」을 표시하고 곡 끝까지 이어 갑니다.'
+              : 'INTERNAL 소스에는 쓰이지 않습니다. 신호가 돌아오면 다시 외부 시각을 따릅니다.'}</p>
         </div>
 
         <div className="rounded border border-stage-line/80 bg-black/25 p-3">

@@ -147,7 +147,19 @@ export function stepTcPlayback(
     }
   }
 
-  // Follow 연쇄. 한 프레임에 큐 수보다 많이 돌지 않게 막는다.
+  pb = runFollows(show, pb, nowMs, input.current, fired);
+  return { pb: { ...pb, lastTcSec: tcSec }, fired };
+}
+
+/** Follow 연쇄. 한 프레임에 큐 수보다 많이 돌지 않게 막는다. */
+function runFollows(
+  show: TcShowState,
+  pb0: TcPlayback,
+  nowMs: number,
+  current: TcStepInput['current'],
+  fired: number[],
+): TcPlayback {
+  let pb = pb0;
   for (let guard = 0; guard < show.cues.length; guard++) {
     const cur = show.cues[pb.activeIndex];
     const next = show.cues[pb.activeIndex + 1];
@@ -156,13 +168,57 @@ export function stepTcPlayback(
     if (nowMs < end) break;
     // 끝난 큐는 페이드가 다 끝난 상태라 지금 화면 값이 곧 그 큐의 값이다
     pb = fireCue(pb, pb.activeIndex + 1, end, {
-      values: input.current.values,
+      values: current.values,
       audioWeight: audioWeightAt(show, pb, end),
     });
     fired.push(pb.activeIndex);
   }
+  return pb;
+}
 
-  return { pb: { ...pb, lastTcSec: tcSec }, fired };
+/**
+ * 곡의 다른 자리로 옮겼을 때, 처음부터 거기까지 재생한 것처럼 맞춘다(스코어 시계).
+ * Time 큐가 지난 시간만큼 앞당겨 두므로, 이미 끝났어야 할 큐 뒤의 Follow도 이어진다.
+ * snap이면 그 Time 큐의 Delay·Fade를 건너뛰고 바로 큐 값이 된다.
+ */
+export function relocateTcPlayback(
+  show: TcShowState,
+  pb0: TcPlayback,
+  input: Omit<TcStepInput, 'freeze'>,
+  snap: boolean,
+): TcStepResult {
+  const { tcSec, nowMs, current } = input;
+  const index = locateTimeCue(show, tcSec);
+  if (index < 0) return { pb: { ...createTcPlayback(), lastTcSec: tcSec }, fired: [] };
+  const cue = show.cues[index]!;
+  const skipped = snap ? cue.delaySec + cue.fadeSec : 0;
+  const firedAtMs = nowMs - (tcSec - cue.timeSec - skipped) * 1000;
+  const fired = [index];
+  const pb = runFollows(
+    show,
+    fireCue(pb0, index, firedAtMs, current, snap),
+    nowMs,
+    current,
+    fired,
+  );
+  return {
+    pb: { ...pb, lastTcSec: tcSec },
+    fired: pb.activeIndex === pb0.activeIndex ? [] : fired,
+  };
+}
+
+/** 멈춰 있던 시간만큼 Follow를 미룬다. 멈춘 동안 끝난 페이드는 되돌리지 않는다. */
+export function resumeTcPlayback(
+  pb: TcPlayback,
+  pausedMs: number,
+  current: TcStepInput['current'],
+): TcPlayback {
+  return {
+    ...pb,
+    firedAtMs: pb.firedAtMs + pausedMs,
+    fromValues: current.values,
+    fromAudioWeight: current.audioWeight,
+  };
 }
 
 /** GO: 지금 큐 다음 큐를 트리거 종류와 상관없이 바로 발동 */
