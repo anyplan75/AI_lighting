@@ -153,9 +153,11 @@ import { buildTcCueLook } from '../timecode/cueLook';
 import {
   getTcRole,
   tcAudioWeight,
+  tcFollowScore,
   tcFrame,
   tcGo,
   tcLocate,
+  tcPatternSec,
   tcPlay,
   tcRemap,
   tcStatusSnapshot,
@@ -1593,10 +1595,12 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     const s = get();
     switch (cmd.action) {
       case 'play':
-        tcPlay(now);
+        if (s.tcShow.settings.source === 'score') tcFollowScore(true);
+        else tcPlay(now);
         break;
       case 'stop':
-        tcStop(now);
+        if (s.tcShow.settings.source === 'score') tcFollowScore(false);
+        else tcStop(now);
         break;
       case 'locate':
         tcLocate(Math.max(0, cmd.sec ?? 0), now);
@@ -1647,6 +1651,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       prev.currentCueId !== next.currentCueId ||
       prev.nextCueId !== next.nextCueId ||
       prev.manualLocked !== next.manualLocked ||
+      JSON.stringify(prev.score) !== JSON.stringify(next.score) ||
       (running && next.updatedAt - prev.updatedAt >= 2000) ||
       (!running && Math.abs(prev.tcSec - next.tcSec) > 0.01);
     if (!force && !changed) return;
@@ -1966,6 +1971,7 @@ function tcModeValues(base: ChannelValue[]): ChannelValue[] {
       fixtures: s.fixtures,
       patchFixtures,
       nowMs,
+      patternSec: (rateHz) => tcPatternSec(show, rateHz, nowMs),
       reactiveValues: () =>
         computeModeValues({
           activeMode: 'reactive',

@@ -31,8 +31,11 @@ export default function TimecodeLiveStrip() {
         {formatTimecode(status.tcSec, fps)}
       </span>
       <span className={lost ? 'rounded bg-red-500/25 px-1.5 text-red-200' : 'text-stage-mute'}>
-        {clockStatusLabel(status.clockStatus, source)}
+        {clockStatusLabel(status, source)}
       </span>
+      {status.score?.title && (
+        <span className="min-w-0 max-w-40 truncate text-stage-mute">{status.score.title}</span>
+      )}
       <span className="min-w-0 truncate text-white">
         현재 <b>{current?.name ?? '—'}</b>
         <span className="text-stage-mute"> → 다음 </span>
@@ -49,9 +52,18 @@ export default function TimecodeLiveStrip() {
           </button>
         </span>
       )}
+      {source === 'score' && (
+        <button
+          type="button"
+          className="ml-auto rounded-sm border border-stage-line px-3 py-1 text-white"
+          onClick={() => tcCommand(status.score?.halted ? 'play' : 'stop')}
+        >
+          {status.score?.halted ? '스코어 따라가기' : '멈춤'}
+        </button>
+      )}
       <button
         type="button"
-        className={`${source === 'internal' ? '' : 'ml-auto '}rounded-sm border border-stage-accent px-3 py-1 font-semibold text-white`}
+        className={`${source === 'internal' || source === 'score' ? '' : 'ml-auto '}rounded-sm border border-stage-accent px-3 py-1 font-semibold text-white`}
         onClick={() => tcCommand('go')}
         disabled={!next}
       >

@@ -27,10 +27,13 @@ import {
   describeTcPlayback,
   fireCue,
   goTcPlayback,
+  relocateTcPlayback,
+  resumeTcPlayback,
   sampleTcPlayback,
   stepTcPlayback,
   type TcPlayback,
 } from './engine';
+import { beatPatternSec, type ScoreClock } from './scoreClock';
 import type { TcCue, TcLiveStatus, TcShowState, TcSourceKind } from './types';
 
 export type TcRole = 'live' | 'mirror';
@@ -47,6 +50,9 @@ let lastWeight = 1;
 let lastSource: TcSourceKind | null = null;
 let lastReading: TcClockReading = { sec: 0, status: 'stopped', freeze: false };
 let mirrorStatus: TcLiveStatus | null = null;
+let score: ScoreClock | null = null;
+/** 스코어가 멈춘 벽시계 ms. 재생 중이면 null */
+let scorePausedAtMs: number | null = null;
 
 export function setTcRole(next: TcRole): void {
   role = next;
@@ -64,6 +70,20 @@ export function resetTcRuntime(): void {
   lastSource = null;
   lastReading = { sec: 0, status: 'stopped', freeze: false };
   mirrorStatus = null;
+  score = null;
+  scorePausedAtMs = null;
+}
+
+/** 스코어 시계를 붙인다. 연결을 닫을 때는 null */
+export function tcAttachScore(next: ScoreClock | null): void {
+  score = next;
+  scorePausedAtMs = null;
+}
+
+/** 운영자가 스코어 따라가기를 멈추거나 다시 시작한다 */
+export function tcFollowScore(on: boolean): void {
+  if (on) score?.follow();
+  else score?.halt();
 }
 
 export function tcFeedExternal(sec: number, nowMs = Date.now()): void {
@@ -88,6 +108,7 @@ export function tcLocate(sec: number, nowMs = Date.now()): void {
 export function tcGo(show: TcShowState, nowMs = Date.now()): number[] {
   const r = goTcPlayback(show, pb, nowMs, { values: lastValues, audioWeight: lastWeight });
   pb = r.pb;
+  if (scorePausedAtMs !== null) scorePausedAtMs = nowMs;
   return r.fired;
 }
 
@@ -102,6 +123,62 @@ export function tcRemap(prev: TcShowState, next: TcShowState): void {
 /** Setup 창: Live가 알려 준 상태를 따른다 */
 export function tcMirror(status: TcLiveStatus): void {
   mirrorStatus = status;
+}
+
+type Current = { values: ChannelValue[]; audioWeight: number };
+
+function stepClock(show: TcShowState, nowMs: number, current: Current): number[] {
+  lastReading = readClock(clock, show.settings, nowMs);
+  const r = stepTcPlayback(show, pb, {
+    tcSec: lastReading.sec,
+    nowMs,
+    freeze: lastReading.freeze,
+    current,
+  });
+  pb = r.pb;
+  return r.fired;
+}
+
+/** 멈추면 지금 모습을 지키고, 옮기면 새 자리의 모습으로 바꾼다 */
+function stepScore(show: TcShowState, nowMs: number, current: Current): number[] {
+  if (!score) return [];
+  const step = score.advance(show.settings.scoreDelayMs);
+  lastReading = step;
+  if (step.hold) return [];
+  if (step.cut) {
+    const r = relocateTcPlayback(
+      show,
+      pb,
+      { tcSec: step.sec, nowMs, current },
+      step.cut === 'move',
+    );
+    pb = r.pb;
+    scorePausedAtMs = step.freeze ? nowMs : null;
+    return r.fired;
+  }
+  if (step.freeze) {
+    scorePausedAtMs ??= nowMs;
+    return [];
+  }
+  if (scorePausedAtMs !== null) {
+    if (pb.activeIndex >= 0) pb = resumeTcPlayback(pb, nowMs - scorePausedAtMs, current);
+    scorePausedAtMs = null;
+  }
+  // 새 기준점은 몇 ms씩 뒤로 가기도 한다. 이미 지난 큐를 다시 내지 않게 앞선 자리를 쓴다
+  const r = stepTcPlayback(show, pb, {
+    tcSec: Math.max(step.sec, pb.lastTcSec ?? 0),
+    nowMs,
+    freeze: false,
+    current,
+  });
+  pb = r.pb;
+  return r.fired;
+}
+
+/** 패턴에 넣을 시간(초). 스코어를 따라가는 동안에는 곡의 박에 맞춘다 */
+export function tcPatternSec(show: TcShowState, rateHz: number, nowMs: number): number {
+  const beat = role === 'live' && show.settings.source === 'score' ? score?.beat() : null;
+  return score && beat != null ? beatPatternSec(rateHz, beat, score.bpm) : nowMs / 1000;
 }
 
 export interface TcFrame {
@@ -133,16 +210,15 @@ export function tcFrame(
     if (lastSource !== show.settings.source) {
       clock = clearExternal(clock);
       lastSource = show.settings.source;
+      score?.reset();
     }
-    lastReading = readClock(clock, show.settings, nowMs);
-    const r = stepTcPlayback(show, pb, {
-      tcSec: lastReading.sec,
-      nowMs,
-      freeze: lastReading.freeze,
-      current,
-    });
-    pb = r.pb;
-    fired = r.fired.map((i) => show.cues[i]!).filter(Boolean);
+    fired = (
+      show.settings.source === 'score'
+        ? stepScore(show, nowMs, current)
+        : stepClock(show, nowMs, current)
+    )
+      .map((i) => show.cues[i]!)
+      .filter(Boolean);
   } else if (mirrorStatus) {
     const idx = show.cues.findIndex((c) => c.id === mirrorStatus!.currentCueId);
     if (idx !== pb.activeIndex) {
@@ -182,13 +258,17 @@ export function tcStatusSnapshot(
   nowMs = Date.now(),
 ): TcLiveStatus {
   const { current, next } = describeTcPlayback(show, pb);
-  const reading = role === 'live' ? readClock(clock, show.settings, nowMs) : lastReading;
+  const scoreOn = role === 'live' && show.settings.source === 'score';
+  let reading = lastReading;
+  if (scoreOn) reading = score?.read(show.settings.scoreDelayMs) ?? lastReading;
+  else if (role === 'live') reading = readClock(clock, show.settings, nowMs);
   return {
     clockStatus: reading.status,
     tcSec: reading.sec,
     currentCueId: current?.id ?? null,
     nextCueId: next?.id ?? null,
     manualLocked,
+    score: scoreOn ? (score?.status() ?? null) : null,
     updatedAt: nowMs,
   };
 }

@@ -35,6 +35,13 @@ function buffersEqual(
   return true;
 }
 
+let sendNow: (() => void) | null = null;
+
+/** 다음 주기를 기다리지 않고 지금 값을 바로 내보낸다 (스코어의 박에 맞출 때) */
+export function sendArtNetNow(): void {
+  sendNow?.();
+}
+
 /**
  * 엔진 출력을 Art-Net FPS로 메인에 송출.
  * 앱 최상위에서 1회만 마운트하고, Live 라우트에서만 active=true.
@@ -105,12 +112,8 @@ export function useArtNetOutput(opts: UseArtNetOutputOptions = {}) {
     }
 
     if (timerRef.current) clearInterval(timerRef.current);
-    timerRef.current = setInterval(() => {
+    const send = () => {
       if (outputRouting.mode === 'console') return;
-      const now = performance.now();
-      // 주기 내 중복 호출 가드 (타이머 지터·이중 마운트 잔여)
-      if (now - lastSentAtRef.current < interval * 0.85) return;
-
       const patch = getActivePatchSet(fields);
       const values = getOutputRef.current();
       const buffers = buildUniverseBuffers(patch, values);
@@ -121,11 +124,18 @@ export function useArtNetOutput(opts: UseArtNetOutputOptions = {}) {
       if (buffersEqual(payload, lastPayloadRef.current)) return;
 
       lastPayloadRef.current = payload;
-      lastSentAtRef.current = now;
+      lastSentAtRef.current = performance.now();
       void window.aiLighting?.sendArtNetFrame?.(payload);
+    };
+    timerRef.current = setInterval(() => {
+      // 주기 내 중복 호출 가드 (타이머 지터·이중 마운트 잔여)
+      if (performance.now() - lastSentAtRef.current < interval * 0.85) return;
+      send();
     }, interval);
+    sendNow = send;
 
     return () => {
+      sendNow = null;
       if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = null;
     };

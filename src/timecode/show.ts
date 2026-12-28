@@ -6,6 +6,7 @@
  * 화면 없이 쓰는 순수 함수만 둔다.
  */
 import { isFixedLookId } from '../cues/fixedLooks';
+import { hubUrl } from '../smartCue/hubLink';
 import {
   DEFAULT_TC_PATTERN,
   DEFAULT_TC_SETTINGS,
@@ -17,9 +18,11 @@ import {
   type TcPatternKind,
   type TcShowSettings,
   type TcShowState,
+  type TcSourceKind,
 } from './types';
 
 const TRIGGERS: TcCueTrigger[] = ['go', 'follow', 'time'];
+const SOURCES: TcSourceKind[] = ['internal', 'mtc', 'osc', 'score'];
 const MODES: TcCueMode[] = ['timecode', 'audio', 'mix'];
 const PATTERNS: TcPatternKind[] = ['none', 'wave', 'oddEven', 'symmetry', 'chase'];
 
@@ -92,12 +95,17 @@ export function normalizeSettings(s: Partial<TcShowSettings> | undefined): TcSho
   return {
     enabled: Boolean(src.enabled),
     fps: TC_FPS_OPTIONS.includes(src.fps) ? src.fps : 30,
-    source: src.source === 'mtc' || src.source === 'osc' ? src.source : 'internal',
+    source: SOURCES.includes(src.source) ? src.source : 'internal',
     oscAddress:
       typeof src.oscAddress === 'string' && src.oscAddress.startsWith('/')
         ? src.oscAddress
         : DEFAULT_TC_SETTINGS.oscAddress,
     mtcInputName: typeof src.mtcInputName === 'string' ? src.mtcInputName : '',
+    hubAddress:
+      typeof src.hubAddress === 'string' && hubUrl(src.hubAddress)
+        ? src.hubAddress.trim()
+        : DEFAULT_TC_SETTINGS.hubAddress,
+    scoreDelayMs: clamp(Number(src.scoreDelayMs), 0, 1000),
     lossTimeoutMs: clamp(Number(src.lossTimeoutMs), 100, 10_000),
     lossAction: src.lossAction === 'internal' ? 'internal' : 'hold',
     manualPolicy:
