@@ -157,6 +157,8 @@ function createLiveWindow() {
       preload: preloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
+      // 조명을 내보내는 창이라, 최소화하거나 숨겨도 타이머가 1초에 한 번으로 느려지면 안 됩니다
+      backgroundThrottling: false,
     },
   });
 
