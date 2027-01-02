@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AbletonInputAdapter } from '../io/inputs/ableton';
 import { ResolumeInputAdapter } from '../io/inputs/resolume';
 import { useLightingStore } from '../engine/store';
+import { feedTcOsc } from './useTimecodeShow';
 
 /**
  * Ableton·Resolume 인풋 어댑터를 활성 프로파일로 구동하고
@@ -74,6 +75,7 @@ export function useExternalInputs() {
           const args = msg.args as Array<number | string>;
           abletonRef.current?.handleOsc(msg.address, args);
           resolumeRef.current?.handleOsc(msg.address, args);
+          feedTcOsc(msg.address, args);
         }
       });
     }, 50);

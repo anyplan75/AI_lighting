@@ -25,9 +25,9 @@ npm run mobile:ios:testflight  # Archive → TestFlight (이번 작업에서는 
 npm run dev              # 동일 (Electron 포함). Setup은 앱 내 「Setup 창 열기」또는 #/setup
 ```
 
-Setup에서 인벤토리·무대 폼·AI 배치·패치·Art-Net·**DMX/Art-Net 모니터**·I/O, MP3/WAV 로드. Live에서 모드1–3 + 단축키/Companion API + Art-Net 송출(Live UI에 채널·세팅 비노출).
+Setup에서 인벤토리·무대 폼·AI 배치·패치·Art-Net·**DMX/Art-Net 모니터**·I/O, MP3/WAV/AIF/AIFF 로드. Live에서 모드1–3 + 단축키/Companion API + Art-Net 송출(Live UI에 채널·세팅 비노출).
 
-Companion(기본 LAN `0.0.0.0:3920`): **Bearer/X-Companion-Token 필수**(health·원격 UI 정적 파일 제외). 원격 UI: `http://<맥IP>:3920/remote/` · 토큰은 Setup「Companion 인증」또는 `userData/.../secrets/companion-token`. 로컬만: `COMPANION_BIND=127.0.0.1`. OSC 기본 `127.0.0.1`(LAN은 `OSC_BIND=0.0.0.0`).
+Companion(기본 LAN `0.0.0.0:3920`): **Bearer/X-Companion-Token 필수**(health·원격 UI 정적 파일 제외). 원격 UI: `http://<맥IP>:3920/remote/` · 토큰은 Setup「Companion 인증」또는 `userData/.../secrets/companion-token`. 로컬만: `COMPANION_BIND=127.0.0.1`. OSC 받기 기본 `43710` · bind `127.0.0.1`(LAN은 `OSC_BIND=0.0.0.0`, 포트는 `OSC_LISTEN_PORT`).
 
 iOS 조작 앱(번들 `com.anyplan75.ailighting.remote`): `mobile-remote/` 연결 화면에서 같은 Wi-Fi Companion을 찾고, 토큰은 앱 화면에서만 입력한다. 연결되면 앱 안에서 맥 `/remote/` 를 연다. 가로에서는 라이브 연출 화면. 토큰을 코드에 넣지 않는다.
 
@@ -41,7 +41,7 @@ iOS 조작 앱(번들 `com.anyplan75.ailighting.remote`): `mobile-remote/` 연�
 | 서버(Electron main) | secrets(0o600)·LLM HTTP·`electron/ai/*` 추천/폴백·Companion 인증·Art-Net/OSC |
 | 비밀 IPC | `ai:has-api-key` / `ai:save-api-key` / `ai:recommend-placement`만. **`ai:load-api-key` 평문 로드 금지** |
 | Companion | 기본 LAN bind + 로컬 토큰 + CORS(사설망) + 명령 허용목록 · 원격 UI는 실행 조작만 |
-| OSC | 기본 bind `127.0.0.1` (`OSC_BIND`로 LAN 선택) |
+| OSC | 기본 포트 `43710` · bind `127.0.0.1` (`OSC_BIND`로 LAN 선택) |
 | 배포 빌드 | sourcemap OFF · minify · drop console · asar. `npm run scan:leak` 통과 |
 | 엔진 IP 경계 | merge/masterDimmer/crossfade/프리셋 핵심은 main 이전 대상. 단기: AI는 main 전용. 렌더러는 결과·명령만 |
 | 라이선스 | 루트 `LICENSE`(Proprietary) · 주요 소스 SPDX · `NOTICE` 의존성 고지 |

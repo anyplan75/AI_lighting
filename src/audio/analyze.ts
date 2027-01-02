@@ -6,6 +6,7 @@ import {
 import { detectSections } from './sections';
 import type { AudioAnalysisResult } from './types';
 import { buildWaveformPeaks } from './waveform';
+import { prepareAudioForDecode } from './aiff';
 
 /** 스테레오/멀티채널 → 모노 */
 export function toMono(channelData: Float32Array[]): Float32Array {
@@ -99,7 +100,8 @@ export async function analyzeArrayBuffer(
     new (window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext })
         .webkitAudioContext)();
-  const copy = arrayBuffer.slice(0);
+  const prepared = prepareAudioForDecode(arrayBuffer, fileName);
+  const copy = prepared.data.slice(0);
   const buffer = await ctx.decodeAudioData(copy);
   return analyzeAudioBuffer(buffer, fileName, arrayBuffer.byteLength);
 }

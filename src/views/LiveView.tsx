@@ -21,6 +21,8 @@ import { useCompanionBridge } from '../hooks/useCompanionBridge';
 import { useCompanionShortcuts } from '../hooks/useCompanionShortcuts';
 import { useFailoverWatch } from '../hooks/useFailoverWatch';
 import { useLiveTouchClock } from '../hooks/useLiveTouchClock';
+import { useTimecodeShow } from '../hooks/useTimecodeShow';
+import TimecodeLiveStrip from './live/TimecodeLiveStrip';
 
 /** Live 콘솔 — 1화면 고정, 세팅·채널 주소 비노출. Store는 좁은 selector만. */
 export default function LiveView() {
@@ -31,6 +33,7 @@ export default function LiveView() {
   useCompanionShortcuts();
   useFailoverWatch();
   useLiveTouchClock();
+  useTimecodeShow('live');
 
   const activeMode = useLightingStore((s) => s.activeMode);
   const setMode = useLightingStore((s) => s.setMode);
@@ -175,6 +178,8 @@ export default function LiveView() {
           overrideLabel={overrideLabel}
           lookHint={lookHint}
         />
+
+        <TimecodeLiveStrip />
 
         {/* 큐 카드·재생 줄이 줄어들며 겹치지 않게 하단 밴드 최소 높이를 확보 */}
         <div className="live-mode-band grid shrink-0 grid-cols-[minmax(0,1fr)_minmax(11rem,16%)] overflow-hidden">

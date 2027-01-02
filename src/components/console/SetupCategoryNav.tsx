@@ -3,6 +3,7 @@ export type SetupCategory =
   | 'output'
   | 'external'
   | 'audio'
+  | 'show'
   | 'reactive';
 
 export const SETUP_CATEGORIES: Array<{
@@ -14,6 +15,7 @@ export const SETUP_CATEGORIES: Array<{
   { id: 'output', label: '출력·DMX', hint: '패치·Art-Net·모니터' },
   { id: 'external', label: '외부연동', hint: 'I/O·Companion·싱크' },
   { id: 'audio', label: '음원·큐', hint: '분석·행사 큐시트' },
+  { id: 'show', label: '타임코드 쇼', hint: 'TC 큐·패턴·마커' },
   { id: 'reactive', label: '반응 튜닝', hint: '게이트·Gain·AR' },
 ];
 
@@ -22,7 +24,7 @@ interface Props {
   onChange: (id: SetupCategory) => void;
 }
 
-/** Setup 좌측 5카테고리 네비 */
+/** Setup 좌측 카테고리 네비 */
 export default function SetupCategoryNav({ active, onChange }: Props) {
   return (
     <nav

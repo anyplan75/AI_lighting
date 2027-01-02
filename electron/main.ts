@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createArtNetSender, type ArtNetProfileConfig } from './artnet';
-import { createOscBridge } from './osc';
+import { createOscBridge, DEFAULT_OSC_LISTEN_PORT } from './osc';
 import { createCompanionServer } from './companionServer';
 import { oscAddressToCommand } from '../src/companion/oscMap';
 import { createIoHub } from './ioHub';
@@ -210,9 +210,12 @@ app.whenReady().then(async () => {
   initAppLogin(root);
   companionToken = loadOrCreateCompanionToken(root);
   await artnet.start();
-  // OSC 기본 127.0.0.1. LAN이 필요하면 OSC_BIND=0.0.0.0
+  // OSC 기본 127.0.0.1:43710. LAN이 필요하면 OSC_BIND=0.0.0.0
   const oscBind = process.env.OSC_BIND?.trim() || '127.0.0.1';
-  await osc.start(Number(process.env.OSC_LISTEN_PORT || 9000), oscBind);
+  await osc.start(
+    Number(process.env.OSC_LISTEN_PORT || DEFAULT_OSC_LISTEN_PORT),
+    oscBind,
+  );
   // Companion 기본 LAN(0.0.0.0). 로컬만이면 COMPANION_BIND=127.0.0.1
   const companionBind = process.env.COMPANION_BIND?.trim() || '0.0.0.0';
   await companion.start(
@@ -324,7 +327,8 @@ app.whenReady().then(async () => {
     async (_event, patch: SharedSyncPatch) => {
       patchSharedState(patch ?? {});
       companion.publishTally();
-      broadcastStore();
+      // tally는 원격만 갱신한다. 전체 공유 상태를 Live/Setup에 다시 방송하면
+      // 0.08초마다 화면이 다시 그려져 클릭이 밀린다.
       return getSharedState();
     },
   );

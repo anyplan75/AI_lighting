@@ -8,6 +8,9 @@
  */
 import dgram from 'node:dgram';
 
+/** 포트 배정표: AI Lighting OSC 받기. 예전 기본값 9000은 쓰지 않는다. */
+export const DEFAULT_OSC_LISTEN_PORT = 43710;
+
 export type OscArg = number | string;
 export type OscMessageHandler = (address: string, args: OscArg[]) => void;
 
@@ -28,7 +31,7 @@ export interface OscBridge {
 export function createOscBridge(): OscBridge {
   let socket: dgram.Socket | null = null;
   let running = false;
-  let listenPort = 9000;
+  let listenPort = DEFAULT_OSC_LISTEN_PORT;
   let bindHost = '127.0.0.1';
   const handlers = new Set<OscMessageHandler>();
 
@@ -63,7 +66,7 @@ export function createOscBridge(): OscBridge {
       return () => handlers.delete(h);
     },
 
-    async start(port = 9000, host = '127.0.0.1') {
+    async start(port = DEFAULT_OSC_LISTEN_PORT, host = '127.0.0.1') {
       if (running) return;
       listenPort = port;
       bindHost = host || '127.0.0.1';

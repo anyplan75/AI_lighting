@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { liveFrameBus } from '../audio/liveFrameBus';
+import { prepareAudioForDecode } from '../audio/aiff';
 import { AudioPlaybackEngine, mimeFromFileName } from '../audio/playback';
 import { findPreset } from '../audio/presets';
 import type { ReactivePreset } from '../audio/types';
@@ -69,9 +70,11 @@ export function useAudioEngine() {
     void (async () => {
       const loaded = await window.aiLighting?.loadAudioBuffer?.(audioStorageKey);
       if (!loaded || cancelled) return;
+      const name = loaded.fileName || audioFileName || 'audio.mp3';
+      const prepared = prepareAudioForDecode(loaded.data, name);
       await engine.loadArrayBuffer(
-        loaded.data,
-        mimeFromFileName(loaded.fileName || audioFileName || 'audio.mp3'),
+        prepared.data,
+        prepared.mime || mimeFromFileName(name),
       );
     })();
     return () => {

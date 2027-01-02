@@ -6,6 +6,7 @@ import type { LiveMode } from '../engine/types';
 import type { Stage3SyncFields } from '../patch/storeFields';
 import type { LiveTouchRemoteSnapshot, LiveTouchState } from '../liveTouch/types';
 import type { AudioSyncLiveStatus, AudioSyncSettings } from '../audioSync/types';
+import type { TcLiveStatus, TcShowState, TcTransportCommand } from '../timecode/types';
 
 /** Live ↔ Setup 창이 IPC로 동기화하는 공유 상태 (blob URL 제외) */
 export interface SharedSyncState extends Stage3SyncFields {
@@ -49,6 +50,12 @@ export interface SharedSyncState extends Stage3SyncFields {
   audioStorageKey: string | null;
   audioSyncSettings: AudioSyncSettings;
   audioSyncStatus: AudioSyncLiveStatus;
+  /** 타임코드 큐 쇼 (큐·설정). Setup에서 고치고 Live가 재생한다 */
+  tcShow: TcShowState;
+  /** Live 창이 알려 주는 쇼 진행 상태 (바뀔 때·2초마다) */
+  tcStatus: TcLiveStatus;
+  /** Setup → Live 운전 명령. seq가 커질 때만 Live가 실행한다 */
+  tcTransport: TcTransportCommand | null;
 }
 
 export type SharedSyncPatch = Partial<SharedSyncState>;
