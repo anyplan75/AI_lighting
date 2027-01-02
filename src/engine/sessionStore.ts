@@ -1514,7 +1514,16 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   },
 
   applyAudioSyncStatus: (patch) => {
-    const next = { ...get().audioSyncStatus, ...patch };
+    const prev = get().audioSyncStatus;
+    const next = { ...prev, ...patch };
+    if (
+      next.connection === prev.connection &&
+      next.lastError === prev.lastError &&
+      next.bpm === prev.bpm &&
+      next.musicState === prev.musicState
+    ) {
+      return;
+    }
     set({ audioSyncStatus: next });
     void syncBridge.patch({ audioSyncStatus: next });
   },

@@ -327,7 +327,8 @@ app.whenReady().then(async () => {
     async (_event, patch: SharedSyncPatch) => {
       patchSharedState(patch ?? {});
       companion.publishTally();
-      broadcastStore();
+      // tally는 원격만 갱신한다. 전체 공유 상태를 Live/Setup에 다시 방송하면
+      // 0.08초마다 화면이 다시 그려져 클릭이 밀린다.
       return getSharedState();
     },
   );

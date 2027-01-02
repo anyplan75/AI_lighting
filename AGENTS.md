@@ -25,7 +25,7 @@ npm run mobile:ios:testflight  # Archive → TestFlight (이번 작업에서는 
 npm run dev              # 동일 (Electron 포함). Setup은 앱 내 「Setup 창 열기」또는 #/setup
 ```
 
-Setup에서 인벤토리·무대 폼·AI 배치·패치·Art-Net·**DMX/Art-Net 모니터**·I/O, MP3/WAV 로드. Live에서 모드1–3 + 단축키/Companion API + Art-Net 송출(Live UI에 채널·세팅 비노출).
+Setup에서 인벤토리·무대 폼·AI 배치·패치·Art-Net·**DMX/Art-Net 모니터**·I/O, MP3/WAV/AIF/AIFF 로드. Live에서 모드1–3 + 단축키/Companion API + Art-Net 송출(Live UI에 채널·세팅 비노출).
 
 Companion(기본 LAN `0.0.0.0:3920`): **Bearer/X-Companion-Token 필수**(health·원격 UI 정적 파일 제외). 원격 UI: `http://<맥IP>:3920/remote/` · 토큰은 Setup「Companion 인증」또는 `userData/.../secrets/companion-token`. 로컬만: `COMPANION_BIND=127.0.0.1`. OSC 받기 기본 `43710` · bind `127.0.0.1`(LAN은 `OSC_BIND=0.0.0.0`, 포트는 `OSC_LISTEN_PORT`).
 

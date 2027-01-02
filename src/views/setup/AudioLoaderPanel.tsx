@@ -22,8 +22,13 @@ export default function AudioLoaderPanel() {
   const onFile = async (file: File | null) => {
     if (!file) return;
     const lower = file.name.toLowerCase();
-    if (!lower.endsWith('.mp3') && !lower.endsWith('.wav')) {
-      setMessage('MP3 또는 WAV 파일만 지원합니다.');
+    if (
+      !lower.endsWith('.mp3') &&
+      !lower.endsWith('.wav') &&
+      !lower.endsWith('.aif') &&
+      !lower.endsWith('.aiff')
+    ) {
+      setMessage('MP3, WAV, AIF, AIFF 파일만 지원합니다.');
       return;
     }
     setBusy(true);
@@ -84,13 +89,13 @@ export default function AudioLoaderPanel() {
         음원 로드 · 분석
       </h2>
       <p className="mt-2 text-xs text-stage-mute">
-        MP3/WAV → 파형·BPM·비트/마디·Intro~Outro·구간 에너지 → JSON 저장/재사용
+        MP3/WAV/AIF/AIFF → 파형·BPM·비트/마디·Intro~Outro·구간 에너지 → JSON 저장/재사용
       </p>
       <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-stage-line bg-black/25 px-4 py-8 text-sm text-stage-mute hover:border-stage-accent hover:text-white">
-        <span>{busy ? '처리 중…' : '클릭하여 MP3/WAV 선택'}</span>
+        <span>{busy ? '처리 중…' : '클릭하여 MP3/WAV/AIF/AIFF 선택'}</span>
         <input
           type="file"
-          accept=".mp3,.wav,audio/mpeg,audio/wav"
+          accept=".mp3,.wav,.aif,.aiff,audio/mpeg,audio/wav,audio/aiff,audio/x-aiff"
           className="hidden"
           disabled={busy}
           onChange={(e) => void onFile(e.target.files?.[0] ?? null)}

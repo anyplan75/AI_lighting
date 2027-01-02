@@ -18,6 +18,7 @@ import {
   SHOW_CUE_FILE,
 } from '../cues/showCueSheet';
 import { normalizeTcShow, parseTcShow, serializeTcShow } from '../timecode/show';
+import { reconcileSharedState } from './reconcileShared';
 
 /** 타임코드 쇼 저장 파일 (userData/cues/ 아래) */
 const TC_SHOW_FILE = 'timecode-show.json';
@@ -35,6 +36,9 @@ class SyncBridge {
   private listeners = new Set<Listener>();
   private channel: BroadcastChannel | null = null;
   private ready: Promise<void>;
+  private writeSeq = 0;
+  private localWriteRev = new Map<string, number>();
+  private ackedRev = new Map<string, number>();
 
   constructor() {
     this.ready = this.init();
@@ -75,7 +79,13 @@ class SyncBridge {
         /* keep default */
       }
       window.aiLighting.onSharedState?.((s) => {
-        this.state = { ...this.state, ...s } as SharedSyncState;
+        this.state = reconcileSharedState(
+          this.state,
+          s,
+          this.localWriteRev,
+          this.ackedRev,
+          null,
+        );
         this.emit();
       });
 
@@ -166,7 +176,12 @@ class SyncBridge {
 
   async patch(patch: SharedSyncPatch): Promise<SharedSyncState> {
     await this.ready;
+    const rev = ++this.writeSeq;
+    const keys = Object.keys(patch);
+    for (const key of keys) this.localWriteRev.set(key, rev);
     this.state = { ...this.state, ...patch };
+    // 클릭 값은 IPC를 기다리지 않고 바로 알린다. 늦은 응답이 덮지 못하게 한다.
+    this.emit();
 
     if (patch.analysis) {
       saveAnalysisLocal(patch.analysis);
@@ -209,12 +224,25 @@ class SyncBridge {
     if (typeof window !== 'undefined' && window.aiLighting?.patchSharedState) {
       try {
         const remote = await window.aiLighting.patchSharedState(patch);
-        this.state = { ...this.state, ...remote } as SharedSyncState;
+        this.state = reconcileSharedState(
+          this.state,
+          remote,
+          this.localWriteRev,
+          this.ackedRev,
+          rev,
+          keys,
+        );
+        for (const key of keys) {
+          if (this.localWriteRev.get(key) === rev) this.ackedRev.set(key, rev);
+        }
       } catch {
         /* local already updated */
       }
     } else if (typeof window !== 'undefined') {
       this.channel?.postMessage({ type: 'patch', patch });
+      for (const key of keys) {
+        if (this.localWriteRev.get(key) === rev) this.ackedRev.set(key, rev);
+      }
     }
 
     this.emit();

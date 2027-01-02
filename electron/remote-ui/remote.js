@@ -115,8 +115,25 @@
         (op === 'toggleHold' && t.hold);
       btn.classList.toggle('active', Boolean(on));
     });
-    renderPads();
+    syncPads();
     showScreen(screen);
+  }
+
+  let padSignature = '';
+
+  function syncPads() {
+    const signature = pads.map((pad) => pad.id + '\0' + pad.label).join('\n');
+    if (signature !== padSignature) {
+      padSignature = signature;
+      renderPads();
+      return;
+    }
+    const activeId = lastTally && lastTally.activeOverrideId;
+    const buttons = el.pads.querySelectorAll('button');
+    for (let i = 0; i < buttons.length; i++) {
+      const pad = pads[i];
+      buttons[i].classList.toggle('active', Boolean(pad && pad.id === activeId));
+    }
   }
 
   function renderPads() {

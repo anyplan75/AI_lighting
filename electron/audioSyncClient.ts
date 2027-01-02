@@ -84,11 +84,17 @@ export class AudioSyncClient {
   }
 
   disconnect(): void {
+    const alreadyIdle =
+      !this.wantOpen &&
+      !this.socket &&
+      !this.reconnectTimer &&
+      this.connection === 'disconnected';
     this.wantOpen = false;
     this.clearReconnect();
     this.socket?.close();
     this.socket = null;
     this.connection = 'disconnected';
+    if (alreadyIdle) return;
     this.emitStatus();
   }
 

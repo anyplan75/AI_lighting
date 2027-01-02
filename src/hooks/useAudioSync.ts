@@ -16,6 +16,10 @@ export function useAudioSync(): void {
 
   useEffect(() => {
     setAudioRuntimeSettings(settings);
+  }, [settings]);
+
+  // 공유 상태가 다시 그려질 때마다 객체는 새로 온다. 주소·켜짐이 같을 때는 다시 끊지 않는다.
+  useEffect(() => {
     const api = window.aiLighting;
     if (!api?.connectAudioSync) return;
     if (settings.enabled && settings.url) {
@@ -23,7 +27,7 @@ export function useAudioSync(): void {
     } else {
       void api.disconnectAudioSync?.();
     }
-  }, [settings]);
+  }, [settings.enabled, settings.url]);
 
   useEffect(() => {
     const api = window.aiLighting;

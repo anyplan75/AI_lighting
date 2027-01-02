@@ -6,7 +6,6 @@ import { useEffect } from 'react';
 import { useSessionStore } from '../engine/sessionStore';
 import { getActiveArtNetProfile, getActivePatchSet } from '../patch/storeFields';
 import { buildLiveTouchSnapshot } from '../liveTouch/snapshot';
-import { syncBridge } from '../shared/syncBridge';
 
 /**
  * 라이브 터치 XF·추적 복귀·박자 펄스를 돌리고,
@@ -47,10 +46,8 @@ export function useLiveTouchClock() {
             typeof window !== 'undefined' && window.aiLighting,
           ),
         });
-        void syncBridge.patch({
-          liveTouch: cur.liveTouch,
-          liveTouchSnapshot: snapshot,
-        });
+        // 원격 스냅샷만 올린다. syncBridge.patch는 전체 상태를 돌려받아
+        // Live/Setup을 다시 그리므로, 주기 전송에는 쓰지 않는다.
         void window.aiLighting?.publishTallyHints?.({
           liveTouch: cur.liveTouch,
           liveTouchSnapshot: snapshot,
